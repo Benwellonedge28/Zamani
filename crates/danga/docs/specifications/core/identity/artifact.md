@@ -1,6 +1,6 @@
 # ArtifactId — implementation specification
 
-Status: normative proposal for review. Baseline: ../../DANGA-MASTER-DESIGN.md (from nested specification directory, resolve via repository root).
+Status: normative proposal for review. Baseline: ../../../DANGA-MASTER-DESIGN.md. Revision 0.2; sections 8–14 refine earlier sketches.
 
 ## 1. Ownership
 Source: `crates/danga/src/core/identity/artifact.rs`. Content identity of immutable artifact bytes. This module owns the value contract, not persistence, network access or orchestration.
@@ -28,3 +28,46 @@ Persistent consumers use versioned schemas, explicit field order and canonicaliz
 
 ## 7. Verification and acceptance
 Required cases: same bytes and algorithm deduplicate; different algorithms remain distinct; corrupted content rejected by storage. For each applicable constructor test valid, invalid and boundary inputs. For comparable values test equality/hash consistency and ordering laws; for encoded values test deterministic round trips and malformed input rejection. Exercise resource denial at the decoding boundary and verify no state publication after failure. Run unit tests and consumer integration tests in debug and release. Acceptance requires all named cases to pass, no unsafe code in this module, and no forbidden dependencies. Review public signatures against sibling contracts before implementation.
+
+## 8. Normative representation and public API
+
+Private fields; contract notation, not source implementation.
+
+```text
+ArtifactId(Digest)
+new(digest:Digest)->Self; digest(&self)->&Digest
+```
+
+Implement Clone, Debug, Eq, PartialEq, Ord, PartialOrd and Hash over the same identity fields. No cross-type conversions. Debug contains only public identity data. No extra validation beyond Digest. Compare algorithm bytes then digest bytes. Domain danga.artifact-id v1, algorithm and digest bytes as separate fields. Identity does not attest authenticity, target compatibility or content type.
+
+## 9. Integration algorithm and ownership
+
+Storage stages bytes, computes digest using approved provider, verifies expected ID, then atomically publishes. Mismatch core.integrity; unknown required algorithm core.unsupported; write failure core.io. Existing object must be verified or trusted under explicit storage policy. Signatures and provenance separate.
+
+## 10. Canonical encoding procedure
+
+Use core/validation/canonicalization.rs writer contract: domain byte length as unsigned 128-bit big endian, domain UTF-8 bytes, schema version as unsigned 32-bit big endian; each specified byte field is preceded by its unsigned 128-bit big-endian byte length. Write fields in section 8 order. No implicit Unicode normalization, locale or platform path conversion. Digest values use algorithm text and raw digest bytes, not display string. A failed write invalidates the output; caller must discard staged bytes or incomplete hash. Domain/version changes require explicit migration, never reinterpret old IDs.
+
+## 11. Resource, concurrency and security contract
+
+Fixed-size values require no policy allocation or cancellation. Variable-size input is admitted by caller budget before parsing or allocation; use checked accounting and fallible reservation where supported. No arbitrary operational ceiling. Immutable values are Send + Sync when constituent types are; no global state or locks in identity module. Entropy, filesystem mutation, provider verification and cancellation belong to consumers. Identity is not authorization. No credentials in canonical fields or diagnostic output. Allocation failure outside recoverable allocator interfaces is a platform limitation.
+
+## 12. Failure and publication matrix
+
+| Condition | Required outcome |
+|---|---|
+| Malformed external representation | core.invalid_input; no constructed value |
+| Caller budget denial | core.resource_exhausted; no publication |
+| Unsupported required encoding revision | core.unsupported; no fallback |
+| Sink write failure | core.io; discard partial output |
+| Identity conflict or integrity failure | Consumer returns specific code in section 9; preserve existing durable state |
+
+## 13. Concrete verification vectors
+
+Different algorithms with identical byte vectors differ; corrupted staged bytes never published; metadata change does not change content ID; unsupported provider fails closed.
+
+Assert exact expected values and stable error codes. Property tests verify Eq/Ord/Hash consistency and deterministic canonical bytes across platforms. Inject sink failures at each byte boundary and ensure no partial digest publication. Consumer tests exercise failure before and after durable publication. Test malformed input without panics in debug and release. No real network or entropy dependency in deterministic tests.
+
+## 14. Implementation gate
+
+Require Safe Rust, parent module export review, sibling Digest/Version/ErrorKind/CanonicalWriter contracts where applicable, and named tests for every vector above. Consumer descriptor and persistence schemas must be ratified before end-to-end integration; this document does not invent their unspecified fields or claim implementation exists. No forbidden dependencies or hidden defaults.
