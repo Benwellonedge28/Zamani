@@ -384,6 +384,7 @@
 //! Adding a new computational domain must not require modifying this file.
 
 use super::super::metadata::NodeMetadata;
+use super::super::node::AstNode;
 use super::super::node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator};
 use super::super::program::program::{
     Program, ProgramCapacityError, ProgramMutationError, ProgramValidationError,
@@ -435,6 +436,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// This guarantees that ID allocation remains under the control of the
     /// parser/compiler session.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the root node ID cannot be allocated.
     pub fn new(
         allocator: &'a mut NodeIdAllocator,
         span: Span,
@@ -451,6 +456,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// Source identity remains explicit through the supplied span and
     /// allocator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the root node ID cannot be allocated.
     pub fn without_metadata(
         allocator: &'a mut NodeIdAllocator,
         span: Span,
@@ -468,14 +477,14 @@ impl<'a> ProgramBuilder<'a> {
     /// Returns the number of direct top-level children currently registered.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.program.child_count()
     }
 
     /// Returns whether the program currently has no direct children.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.program.is_empty()
     }
 
@@ -529,6 +538,10 @@ impl<'a> ProgramBuilder<'a> {
     /// program.
     ///
     /// Source order is preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
     pub fn push_child(&mut self, id: NodeId) -> Result<(), ProgramBuilderError> {
         self.program
             .push_child(id)
@@ -557,6 +570,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// Because the allocator is monotonic, this operation cannot intentionally
     /// create a duplicate ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
     pub fn push_new_child(&mut self) -> Result<NodeId, ProgramBuilderError> {
         let id = self.allocator.allocate()?;
 
@@ -567,10 +584,28 @@ impl<'a> ProgramBuilder<'a> {
         Ok(id)
     }
 
+    /// Allocates a node ID from the builder's allocator without attaching it.
+    ///
+    /// While the builder holds the allocator, this is how callers obtain IDs
+    /// for the concrete nodes they build before attaching them with
+    /// [`Self::push_child`] or [`Self::insert_child`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProgramBuilderError::Allocation`] when the allocator is
+    /// exhausted.
+    pub fn allocate_node_id(&mut self) -> Result<NodeId, ProgramBuilderError> {
+        Ok(self.allocator.allocate()?)
+    }
+
     /// Inserts an existing child ID at `index`.
     ///
     /// Existing source order is preserved except for the explicitly requested
     /// insertion point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
     pub fn insert_child(&mut self, index: usize, id: NodeId) -> Result<(), ProgramBuilderError> {
         self.program
             .insert_child(index, id)
@@ -580,6 +615,10 @@ impl<'a> ProgramBuilder<'a> {
     /// Allocates a fresh child ID and inserts it at `index`.
     ///
     /// Returns the newly allocated ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
     pub fn insert_new_child(&mut self, index: usize) -> Result<NodeId, ProgramBuilderError> {
         let id = self.allocator.allocate()?;
 
@@ -628,6 +667,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// This method is intended for compiler infrastructure that wants to treat
     /// allocation failure as an explicit result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: capacity reservation could not be satisfied.
     pub fn try_reserve_children(&mut self, additional: usize) -> Result<(), ProgramBuilderError> {
         self.program
             .try_reserve_children(additional)
@@ -639,7 +682,7 @@ impl<'a> ProgramBuilder<'a> {
     /// This does not allocate.
     #[inline]
     #[must_use]
-    pub fn next_node_id(&self) -> Option<NodeId> {
+    pub const fn next_node_id(&self) -> Option<NodeId> {
         self.allocator.peek()
     }
 
@@ -649,7 +692,7 @@ impl<'a> ProgramBuilder<'a> {
     /// This value is informational only.
     #[inline]
     #[must_use]
-    pub fn allocated_node_count(&self) -> u64 {
+    pub const fn allocated_node_count(&self) -> u64 {
         self.allocator.allocated_count()
     }
 
@@ -659,6 +702,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// Global graph validation remains the responsibility of the AST
     /// validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: final/local structural validation failed.
     pub fn validate(&self) -> Result<(), ProgramBuilderError> {
         self.program
             .validate()
@@ -671,7 +718,7 @@ impl<'a> ProgramBuilder<'a> {
     /// ownership away from the builder.
     #[inline]
     #[must_use]
-    pub fn as_program(&self) -> &Program {
+    pub const fn as_program(&self) -> &Program {
         &self.program
     }
 
@@ -681,6 +728,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// The allocator remains owned by the caller because the builder only
     /// borrowed it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: final/local structural validation failed.
     pub fn finish(self) -> Result<Program, ProgramBuilderError> {
         self.program
             .validate()
@@ -689,6 +740,9 @@ impl<'a> ProgramBuilder<'a> {
         Ok(self.program)
     }
 }
+
+/// Result type for program-builder operations.
+pub type ProgramBuilderResult<T> = Result<T, ProgramBuilderError>;
 
 /// Errors produced by [`ProgramBuilder`].
 ///
@@ -846,7 +900,7 @@ mod tests {
         let mut builder =
             ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let child = allocator.allocate().expect("child allocation");
+        let child = builder.allocate_node_id().expect("child allocation");
 
         builder.push_child(child).expect("first insertion");
 
@@ -953,7 +1007,9 @@ mod tests {
         let mut builder =
             ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let child = allocator.allocate().expect("concrete node allocation");
+        let child = builder
+            .allocate_node_id()
+            .expect("concrete node allocation");
 
         builder.push_child(child).expect("attach concrete node");
 

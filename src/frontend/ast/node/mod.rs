@@ -587,7 +587,6 @@ pub mod source;
 // node infrastructure.
 
 pub mod annotations;
-#[cfg(feature = "full")]
 pub mod builders;
 #[cfg(feature = "full")]
 pub mod capabilities;

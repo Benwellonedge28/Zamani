@@ -387,7 +387,7 @@ pub type TypeBuilderResult<T> = Result<T, TypeBuilderError>;
 ///
 /// The exact parser integration may use either these associated constructors
 /// or an instance created through [`Self::new`].
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct TypeBuilder;
 
 impl TypeBuilder {
@@ -405,7 +405,7 @@ impl TypeBuilder {
     /// This method is intentionally trivial: it provides a uniform builder
     /// boundary without cloning or transforming the expression.
     #[must_use]
-    pub fn build(type_expr: TypeExpr) -> TypeExpr {
+    pub const fn build(type_expr: TypeExpr) -> TypeExpr {
         type_expr
     }
 
@@ -445,7 +445,7 @@ impl TypeBuilder {
 
     /// Constructs a named type from an already-built path.
     #[must_use]
-    pub fn named_path(path: TypePath) -> TypeExpr {
+    pub const fn named_path(path: TypePath) -> TypeExpr {
         TypeExpr::Identifier(path)
     }
 
@@ -455,7 +455,7 @@ impl TypeBuilder {
     where
         S: Into<String>,
     {
-        TypeExpr::Parameter(TypeParameterName::new(name))
+        TypeExpr::GenericParameter(TypeParameterName::new(name))
     }
 
     /// Constructs a source-level lifetime.
@@ -474,84 +474,84 @@ impl TypeBuilder {
     /// Constructs a primitive type expression.
     #[must_use]
     pub fn primitive(primitive: PrimitiveType) -> TypeExpr {
-        TypeExpr::Primitive(primitive)
+        TypeExpr::primitive(primitive)
     }
 
     /// Constructs the unit type.
     #[must_use]
-    pub fn unit() -> TypeExpr {
+    pub const fn unit() -> TypeExpr {
         TypeExpr::Unit
     }
 
     /// Constructs the boolean type.
     #[must_use]
     pub fn bool() -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::Bool)
+        TypeExpr::primitive(PrimitiveType::Bool)
     }
 
     /// Constructs the character type.
     #[must_use]
     pub fn char() -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::Char)
+        TypeExpr::primitive(PrimitiveType::Char)
     }
 
     /// Constructs the borrowed string type.
     #[must_use]
     pub fn str() -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::Str)
+        TypeExpr::primitive(PrimitiveType::Str)
     }
 
     /// Constructs the owned string type.
     #[must_use]
     pub fn string() -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::String)
+        TypeExpr::primitive(PrimitiveType::String)
     }
 
     /// Constructs a signed integer type.
     #[must_use]
-    pub const fn signed_integer(width: IntegerType) -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::Int(width))
+    pub fn signed_integer(width: IntegerType) -> TypeExpr {
+        TypeExpr::primitive(PrimitiveType::Int(width))
     }
 
     /// Constructs an unsigned integer type.
     #[must_use]
-    pub const fn unsigned_integer(width: IntegerType) -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::UInt(width))
+    pub fn unsigned_integer(width: IntegerType) -> TypeExpr {
+        TypeExpr::primitive(PrimitiveType::UInt(width))
     }
 
     /// Constructs a floating-point type.
     #[must_use]
-    pub const fn float(width: FloatType) -> TypeExpr {
-        TypeExpr::Primitive(PrimitiveType::Float(width))
+    pub fn float(width: FloatType) -> TypeExpr {
+        TypeExpr::primitive(PrimitiveType::Float(width))
     }
 
     /// Constructs `i8`.
     #[must_use]
-    pub const fn i8() -> TypeExpr {
+    pub fn i8() -> TypeExpr {
         Self::signed_integer(IntegerType::Bits8)
     }
 
     /// Constructs `i16`.
     #[must_use]
-    pub const fn i16() -> TypeExpr {
+    pub fn i16() -> TypeExpr {
         Self::signed_integer(IntegerType::Bits16)
     }
 
     /// Constructs `i32`.
     #[must_use]
-    pub const fn i32() -> TypeExpr {
+    pub fn i32() -> TypeExpr {
         Self::signed_integer(IntegerType::Bits32)
     }
 
     /// Constructs `i64`.
     #[must_use]
-    pub const fn i64() -> TypeExpr {
+    pub fn i64() -> TypeExpr {
         Self::signed_integer(IntegerType::Bits64)
     }
 
     /// Constructs `i128`.
     #[must_use]
-    pub const fn i128() -> TypeExpr {
+    pub fn i128() -> TypeExpr {
         Self::signed_integer(IntegerType::Bits128)
     }
 
@@ -560,37 +560,37 @@ impl TypeBuilder {
     /// The target-dependent nature of `isize` is preserved. The builder does
     /// not inspect the host compiler's pointer width.
     #[must_use]
-    pub const fn isize() -> TypeExpr {
+    pub fn isize() -> TypeExpr {
         Self::signed_integer(IntegerType::Size)
     }
 
     /// Constructs `u8`.
     #[must_use]
-    pub const fn u8() -> TypeExpr {
+    pub fn u8() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Bits8)
     }
 
     /// Constructs `u16`.
     #[must_use]
-    pub const fn u16() -> TypeExpr {
+    pub fn u16() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Bits16)
     }
 
     /// Constructs `u32`.
     #[must_use]
-    pub const fn u32() -> TypeExpr {
+    pub fn u32() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Bits32)
     }
 
     /// Constructs `u64`.
     #[must_use]
-    pub const fn u64() -> TypeExpr {
+    pub fn u64() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Bits64)
     }
 
     /// Constructs `u128`.
     #[must_use]
-    pub const fn u128() -> TypeExpr {
+    pub fn u128() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Bits128)
     }
 
@@ -598,25 +598,25 @@ impl TypeBuilder {
     ///
     /// No host-machine width is embedded into the AST.
     #[must_use]
-    pub const fn usize() -> TypeExpr {
+    pub fn usize() -> TypeExpr {
         Self::unsigned_integer(IntegerType::Size)
     }
 
     /// Constructs `f32`.
     #[must_use]
-    pub const fn f32() -> TypeExpr {
+    pub fn f32() -> TypeExpr {
         Self::float(FloatType::Bits32)
     }
 
     /// Constructs `f64`.
     #[must_use]
-    pub const fn f64() -> TypeExpr {
+    pub fn f64() -> TypeExpr {
         Self::float(FloatType::Bits64)
     }
 
     /// Constructs `f128`.
     #[must_use]
-    pub const fn f128() -> TypeExpr {
+    pub fn f128() -> TypeExpr {
         Self::float(FloatType::Bits128)
     }
 
@@ -662,7 +662,7 @@ impl TypeBuilder {
     ///
     /// No tuple-arity limit is imposed.
     #[must_use]
-    pub fn tuple(elements: Vec<TypeExpr>) -> TypeExpr {
+    pub const fn tuple(elements: Vec<TypeExpr>) -> TypeExpr {
         TypeExpr::Tuple(elements)
     }
 
@@ -685,9 +685,7 @@ impl TypeBuilder {
     /// Constructs a slice type.
     #[must_use]
     pub fn slice(element: TypeExpr) -> TypeExpr {
-        TypeExpr::Slice {
-            element: Box::new(element),
-        }
+        TypeExpr::Slice(Box::new(element))
     }
 
     /// Constructs a reference type.
@@ -729,9 +727,7 @@ impl TypeBuilder {
     /// Constructs an optional type.
     #[must_use]
     pub fn optional(inner: TypeExpr) -> TypeExpr {
-        TypeExpr::Optional {
-            inner: Box::new(inner),
-        }
+        TypeExpr::Optional(Box::new(inner))
     }
 
     /// Constructs a result type.
@@ -739,13 +735,13 @@ impl TypeBuilder {
     pub fn result(success: TypeExpr, error: TypeExpr) -> TypeExpr {
         TypeExpr::Result {
             ok: Box::new(success),
-            err: Box::new(error),
+            error: Box::new(error),
         }
     }
 
     /// Constructs the never type.
     #[must_use]
-    pub fn never() -> TypeExpr {
+    pub const fn never() -> TypeExpr {
         TypeExpr::Never
     }
 
@@ -771,7 +767,7 @@ impl TypeBuilder {
     /// representation. The builder does not enumerate future domains,
     /// quantum technologies or hardware vendors.
     #[must_use]
-    pub fn extension(extension: super::super::types::TypeExtension) -> TypeExpr {
+    pub const fn extension(extension: super::super::types::TypeExtension) -> TypeExpr {
         TypeExpr::Extension(extension)
     }
 
@@ -785,6 +781,10 @@ impl TypeBuilder {
     /// This method is deliberately a thin delegation boundary. It prevents
     /// validation rules from being duplicated between `TypeExpr` and its
     /// builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when a structural invariant does not hold.
     pub fn validate(
         type_expr: &TypeExpr,
         policy: &super::super::types::TypeValidationPolicy,
@@ -867,12 +867,12 @@ mod tests {
     fn target_dependent_integer_width_is_not_host_dependent() {
         assert_eq!(
             TypeBuilder::usize(),
-            TypeExpr::Primitive(PrimitiveType::UInt(IntegerType::Size))
+            TypeExpr::primitive(PrimitiveType::UInt(IntegerType::Size))
         );
 
         assert_eq!(
             TypeBuilder::isize(),
-            TypeExpr::Primitive(PrimitiveType::Int(IntegerType::Size))
+            TypeExpr::primitive(PrimitiveType::Int(IntegerType::Size))
         );
     }
 
@@ -889,7 +889,9 @@ mod tests {
 
     #[test]
     fn array_cardinality_remains_source_level() {
-        let length = super::super::types::TypeValueExpr::from_source("N");
+        let length = crate::frontend::ast::node::types::TypeValueExpr::Generic(
+            crate::frontend::ast::node::types::TypeParameterName::new("N"),
+        );
 
         let ty = TypeBuilder::array(TypeBuilder::named("Qubit"), Some(length.clone()));
 

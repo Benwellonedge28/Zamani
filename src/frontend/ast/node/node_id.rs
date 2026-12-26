@@ -382,6 +382,9 @@ impl std::error::Error for NodeIdAllocationError {}
 /// type itself deliberately has no dependency on the enclosing crate layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeIdAllocator {
+    /// The next ID to hand out, or `0` once `u64::MAX` has been handed out.
+    ///
+    /// Zero is never a valid ID, so it doubles as the exhausted state.
     next: u64,
 }
 
@@ -432,7 +435,9 @@ impl NodeIdAllocator {
     pub fn allocate(&mut self) -> Result<NodeId, NodeIdAllocationError> {
         let id = NodeId::new(self.next).ok_or(NodeIdAllocationError::Exhausted)?;
 
-        self.next = self.next.saturating_add(1);
+        // After `u64::MAX` the allocator is exhausted. Saturating here would
+        // hand out `u64::MAX` a second time.
+        self.next = self.next.checked_add(1).unwrap_or(0);
 
         Ok(id)
     }
@@ -466,7 +471,7 @@ impl NodeIdAllocator {
         // The next allocation after the requested range must also be
         // representable.  If the range ends at u64::MAX, this allocator is
         // exhausted after the range, which is a valid state.
-        self.next = end_value.saturating_add(1);
+        self.next = end_value.checked_add(1).unwrap_or(0);
 
         Ok(NodeIdRange {
             start,
@@ -494,10 +499,16 @@ impl NodeIdAllocator {
     #[inline]
     #[must_use]
     pub const fn allocated_count(&self) -> u64 {
-        self.next.saturating_sub(FIRST_NODE_ID)
+        if self.next == 0 {
+            u64::MAX
+        } else {
+            self.next - FIRST_NODE_ID
+        }
     }
 
     /// Returns the allocator's next raw numeric value.
+    ///
+    /// The value is `0` once the allocator is exhausted.
     ///
     /// This method exists for deterministic serialization of compiler
     /// construction state.  The surrounding serialization layer must version
@@ -941,5 +952,20 @@ mod tests {
         // The module intentionally constructs NonZeroU64 values through
         // checked constructors and contains no unsafe blocks.
         assert_eq!(NodeId::first().get(), 1);
+    }
+
+    #[test]
+    fn the_last_id_is_handed_out_once() {
+        let mut allocator = NodeIdAllocator::starting_at(NodeId::new(u64::MAX).expect("non-zero"));
+
+        assert_eq!(allocator.allocate().map(NodeId::get), Ok(u64::MAX));
+        assert_eq!(allocator.allocate(), Err(NodeIdAllocationError::Exhausted));
+        assert_eq!(allocator.peek(), None);
+        assert_eq!(allocator.allocated_count(), u64::MAX);
+
+        let mut ranged = NodeIdAllocator::starting_at(NodeId::new(u64::MAX - 1).expect("non-zero"));
+
+        assert!(ranged.allocate_range(2).is_ok());
+        assert_eq!(ranged.allocate(), Err(NodeIdAllocationError::Exhausted));
     }
 }

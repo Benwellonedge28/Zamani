@@ -1179,6 +1179,34 @@ impl TypeExpr {
         Self::GenericParameter(name.into())
     }
 
+    /// Creates a primitive type.
+    ///
+    /// Primitives have no variant of their own: they are single-segment
+    /// named types spelled as the language spells them (`i32`, `bool`), and
+    /// the unit primitive is [`TypeExpr::Unit`].
+    #[must_use]
+    pub fn primitive(primitive: super::primitive::PrimitiveType) -> Self {
+        match primitive {
+            super::primitive::PrimitiveType::Unit => Self::Unit,
+            other => Self::name(other.as_str()),
+        }
+    }
+
+    /// Returns the primitive this type names, if it names one.
+    ///
+    /// A qualified path such as `core::i32` is not treated as a primitive,
+    /// because the qualifier may resolve to a user type.
+    #[must_use]
+    pub fn as_primitive(&self) -> Option<super::primitive::PrimitiveType> {
+        match self {
+            Self::Unit => Some(super::primitive::PrimitiveType::Unit),
+            Self::Identifier(path) if path.len() == 1 => path
+                .last()
+                .and_then(|name| super::primitive::PrimitiveType::from_name(name.as_str())),
+            _ => None,
+        }
+    }
+
     /// Creates a single-segment named type.
     #[must_use]
     pub fn name<S>(name: S) -> Self
