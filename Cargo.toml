@@ -99,6 +99,11 @@ rsa = "0.9"
 hex = "0.4"
 wat = "1.0"
 
+# rand and the crypto crates use getrandom, which needs its "js" backend to
+# build for wasm32-unknown-unknown (CI's WASM job).
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+
 [dev-dependencies]
 pretty_assertions = "1.4"
 
