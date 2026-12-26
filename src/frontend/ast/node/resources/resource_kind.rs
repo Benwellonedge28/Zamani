@@ -217,7 +217,7 @@ impl std::error::Error for ResourceKindError {}
 /// # Examples
 ///
 /// ```
-/// use zamani::frontend::ast::node::resources::resource_kind::ResourceKind;
+/// use zamani_compiler::frontend::ast::node::resources::resource_kind::ResourceKind;
 ///
 /// let kind = ResourceKind::new("quantum", "logical-qubit").unwrap();
 ///
@@ -246,6 +246,10 @@ impl ResourceKind {
     /// the compiler. Unknown kinds are valid at the AST boundary because
     /// extensions and future language domains must be representable without
     /// changing the core AST.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceKindError`] in these cases: the namespace was empty; the resource-kind name was empty.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -270,12 +274,14 @@ impl ResourceKind {
 
     /// Returns the namespace.
     #[inline]
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
     /// Returns the resource-kind name.
     #[inline]
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -284,6 +290,7 @@ impl ResourceKind {
     ///
     /// The returned value is allocated because the AST owns its components
     /// independently.
+    #[must_use]
     pub fn as_string(&self) -> String {
         let mut value = String::with_capacity(
             self.namespace
@@ -305,18 +312,21 @@ impl ResourceKind {
     /// This method currently returns the same owned representation as
     /// [`Self::as_string`]. Keeping this API separate allows the internal
     /// representation to evolve without changing consumers.
+    #[must_use]
     pub fn as_str(&self) -> String {
         self.as_string()
     }
 
     /// Returns whether this identity belongs to the supplied namespace.
     #[inline]
+    #[must_use]
     pub fn is_in_namespace(&self, namespace: &str) -> bool {
         self.namespace == namespace
     }
 
     /// Returns whether the identity has the supplied namespace and name.
     #[inline]
+    #[must_use]
     pub fn is(&self, namespace: &str, name: &str) -> bool {
         self.namespace == namespace && self.name == name
     }
@@ -326,6 +336,10 @@ impl ResourceKind {
     ///
     /// This is equivalent to [`Self::new`] and exists as an explicit API for
     /// code that constructs kinds from extension registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceKindError`] when a structural invariant does not hold.
     pub fn from_components(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -338,6 +352,10 @@ impl ResourceKind {
     /// Exactly one separator is required at the boundary between namespace
     /// and name. Additional separators are rejected because individual
     /// components must remain unambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceKindError`] in these cases: the resource-kind name was empty.
     pub fn parse(value: &str) -> Result<Self, ResourceKindError> {
         let separator = value.find(Self::SEPARATOR);
 
@@ -385,6 +403,10 @@ impl ResourceKind {
     ///
     /// Unknown extension kinds must continue to be constructed through
     /// [`Self::new`] or [`Self::parse`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceKindError`] when a structural invariant does not hold.
     pub fn well_known(identity: &str) -> Result<Self, ResourceKindError> {
         Self::parse(identity)
     }
@@ -393,6 +415,7 @@ impl ResourceKind {
     ///
     /// This check is intentionally small and does not define the complete
     /// universe of valid resource kinds.
+    #[must_use]
     pub fn is_core_kind(&self) -> bool {
         self.namespace == "core"
     }
@@ -401,6 +424,7 @@ impl ResourceKind {
     ///
     /// This is a namespace query only. It must not trigger quantum compilation,
     /// hardware selection, routing, scheduling, or QEC.
+    #[must_use]
     pub fn is_quantum_kind(&self) -> bool {
         self.namespace == "quantum"
     }
@@ -409,6 +433,7 @@ impl ResourceKind {
     ///
     /// Extension status is determined structurally here. Actual extension
     /// registration and schema validation belong to the extension registry.
+    #[must_use]
     pub fn is_extension_kind(&self) -> bool {
         !self.is_core_kind() && !self.is_quantum_kind()
     }
@@ -417,6 +442,10 @@ impl ResourceKind {
     ///
     /// This is useful at trust boundaries such as deserialization and
     /// extension loading.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceKindError`] in these cases: the namespace was empty; the resource-kind name was empty.
     pub fn validate(&self) -> Result<(), ResourceKindError> {
         validate_component(
             &self.namespace,
@@ -600,7 +629,7 @@ mod tests {
 
     #[test]
     fn ordering_is_deterministic() {
-        let mut kinds = vec![
+        let mut kinds = [
             ResourceKind::new("quantum", "resource").unwrap(),
             ResourceKind::new("core", "memory").unwrap(),
             ResourceKind::new("core", "compute").unwrap(),

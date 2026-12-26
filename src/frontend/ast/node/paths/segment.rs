@@ -425,6 +425,10 @@ impl PathSegment {
     /// # Panics
     ///
     /// This method does not panic. Invalid input is returned as an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] when a structural invariant does not hold.
     pub fn try_from_name<N>(name: N, span: Span) -> Result<Self, PathSegmentError>
     where
         N: Into<String>,
@@ -444,7 +448,7 @@ impl PathSegment {
     /// The returned bytes are the UTF-8 representation of [`Self::name`].
     #[must_use]
     #[inline]
-    pub fn as_bytes(&self) -> &[u8] {
+    pub const fn as_bytes(&self) -> &[u8] {
         self.name.as_bytes()
     }
 
@@ -461,7 +465,7 @@ impl PathSegment {
     /// limit.
     #[must_use]
     #[inline]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -482,14 +486,14 @@ impl PathSegment {
     /// and makes the invariant directly observable.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
     /// Returns whether the segment has a non-empty source spelling.
     #[must_use]
     #[inline]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         !self.name.is_empty()
     }
 
@@ -509,7 +513,11 @@ impl PathSegment {
     /// - target support.
     ///
     /// Those checks belong to the appropriate later phase.
-    pub fn validate_structure(&self) -> Result<(), PathSegmentError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] in these cases: the segment spelling was empty.
+    pub const fn validate_structure(&self) -> Result<(), PathSegmentError> {
         if self.name.is_empty() {
             return Err(PathSegmentError::EmptyName);
         }
@@ -544,6 +552,10 @@ impl PathSegment {
     ///
     /// This method validates the replacement spelling and therefore cannot
     /// create an invalid segment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] when a structural invariant does not hold.
     pub fn with_name<N>(self, name: N) -> Result<Self, PathSegmentError>
     where
         N: Into<String>,

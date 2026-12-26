@@ -149,7 +149,7 @@
 //! - ZUIR;
 //! - quantum IR;
 //! - QIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - MLIR;
 //! - LLVM;
 //! - hardware;
@@ -349,6 +349,10 @@ impl EffectAnnotation {
     ///
     /// The supplied `NodeId`s are not dereferenced or resolved here. Existence
     /// and child-kind relationships are validated by the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn new_with_arguments(
         id: NodeId,
         span: Span,
@@ -380,6 +384,10 @@ impl EffectAnnotation {
     }
 
     /// Creates an annotation with a single source-level value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn with_value(
         id: NodeId,
         span: Span,
@@ -430,21 +438,21 @@ impl EffectAnnotation {
     /// Returns the number of annotation arguments.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns `true` when this annotation has no arguments.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns `true` when this annotation has a source-level value.
     #[inline]
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -488,13 +496,17 @@ impl EffectAnnotation {
     }
 
     /// Replaces the argument list and returns the previous list.
-    pub fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.arguments, arguments)
     }
 
     /// Replaces the annotation's source-level value.
     ///
     /// An empty value is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] in these cases: annotation value was supplied but empty.
     pub fn set_value(&mut self, value: Option<String>) -> Result<(), EffectAnnotationError> {
         if let Some(value) = value.as_deref() {
             if value.is_empty() {
@@ -526,6 +538,10 @@ impl EffectAnnotation {
     /// This method intentionally does not inspect referenced child nodes.
     /// Cross-node validation belongs to the AST structural validation layer,
     /// where the canonical AST store is available.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] in these cases: annotation value was supplied but empty; the embedded node has the wrong AST classification.
     pub fn validate(&self) -> Result<(), EffectAnnotationError> {
         validate_component(&self.namespace, "namespace")?;
         validate_component(&self.name, "name")?;
@@ -597,6 +613,10 @@ pub struct EffectAnnotationIdentity {
 
 impl EffectAnnotationIdentity {
     /// Creates an annotation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -677,16 +697,14 @@ impl fmt::Display for EffectAnnotationError {
             Self::InvalidNamespaceCharacter(character) => {
                 write!(
                     formatter,
-                    "effect annotation namespace contains forbidden character {:?}",
-                    character
+                    "effect annotation namespace contains forbidden character {character:?}"
                 )
             }
 
             Self::InvalidNameCharacter(character) => {
                 write!(
                     formatter,
-                    "effect annotation name contains forbidden character {:?}",
-                    character
+                    "effect annotation name contains forbidden character {character:?}"
                 )
             }
 

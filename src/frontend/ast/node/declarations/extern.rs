@@ -501,6 +501,10 @@ impl ExternalDeclaration {
     ///
     /// This constructor is useful to AST builders that centralize node
     /// construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalDeclarationError`] when a structural invariant does not hold.
     pub fn try_from_node(
         node: Node,
         source: Option<String>,
@@ -523,6 +527,10 @@ impl ExternalDeclaration {
     ///
     /// This is useful for parser recovery and programmatic construction where
     /// the external implementation is supplied by a later semantic phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalDeclarationError`] when a structural invariant does not hold.
     pub fn anonymous(
         id: NodeId,
         span: Span,
@@ -536,6 +544,10 @@ impl ExternalDeclaration {
     ///
     /// This is useful when parsing the enclosing `extern "..." { ... }`
     /// construct before its child declarations have been parsed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalDeclarationError`] when a structural invariant does not hold.
     pub fn empty(
         id: NodeId,
         span: Span,
@@ -548,7 +560,7 @@ impl ExternalDeclaration {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -556,41 +568,41 @@ impl ExternalDeclaration {
     ///
     /// This is intended for controlled AST transformations.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -608,7 +620,7 @@ impl ExternalDeclaration {
     ///
     /// Call [`Self::validate_local`] after mutation.
     #[inline]
-    pub fn source_mut(&mut self) -> &mut Option<String> {
+    pub const fn source_mut(&mut self) -> &mut Option<String> {
         &mut self.source
     }
 
@@ -640,7 +652,7 @@ impl ExternalDeclaration {
     ///
     /// Structural validation should be performed after mutation.
     #[inline]
-    pub fn declarations_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn declarations_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.declarations
     }
 
@@ -649,6 +661,10 @@ impl ExternalDeclaration {
     /// Returns the previous sequence.
     ///
     /// The replacement is checked for local invariants before being installed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalDeclarationError`] when a structural invariant does not hold.
     pub fn replace_declarations(
         &mut self,
         declarations: Vec<NodeId>,
@@ -661,7 +677,7 @@ impl ExternalDeclaration {
     /// Returns the number of direct external declarations.
     #[inline]
     #[must_use]
-    pub fn declaration_count(&self) -> usize {
+    pub const fn declaration_count(&self) -> usize {
         self.declarations.len()
     }
 
@@ -669,7 +685,7 @@ impl ExternalDeclaration {
     /// declarations.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.declarations.is_empty()
     }
 
@@ -788,6 +804,10 @@ impl ExternalDeclaration {
     ///
     /// Cross-node validation, such as verifying that a child ID resolves to an
     /// actual declaration node, belongs to the AST graph validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalDeclarationError`] in these cases: the node did not have the required canonical node kind.
     pub fn validate_local(&self) -> Result<(), ExternalDeclarationError> {
         match self.node.kind().as_core() {
             Some(CoreNodeKind::ExternalDeclaration) => {}
@@ -805,9 +825,8 @@ impl ExternalDeclaration {
             }
         }
 
-        if self.id().is_zero() {
-            return Err(ExternalDeclarationError::ZeroNodeId);
-        }
+        // `NodeId` is non-zero by construction, so `ZeroNodeId` cannot occur
+        // for a node built in Rust; the variant stays for serialized input.
 
         validate_source(self.source.as_deref())?;
         validate_declarations(self.id(), &self.declarations)?;
@@ -844,10 +863,6 @@ fn validate_declarations(
     declarations: &[NodeId],
 ) -> Result<(), ExternalDeclarationError> {
     for declaration in declarations {
-        if declaration.is_zero() {
-            return Err(ExternalDeclarationError::ZeroChildNodeId);
-        }
-
         if *declaration == owner {
             return Err(ExternalDeclarationError::SelfReference { id: *declaration });
         }
@@ -970,7 +985,7 @@ mod tests {
     use super::*;
 
     fn test_node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        NodeId::new(value).expect("test node IDs are non-zero")
     }
 
     fn test_span() -> Span {

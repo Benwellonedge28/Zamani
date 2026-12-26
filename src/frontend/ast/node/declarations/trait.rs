@@ -647,6 +647,10 @@ impl Trait {
     /// Creates a trait declaration using default node metadata.
     ///
     /// The node identity and source span remain explicit inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -681,6 +685,10 @@ impl Trait {
     ///
     /// Lexical identifier validity remains the responsibility of the
     /// lexer/parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] in these cases: a trait must have a non-empty source name.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), TraitError> {
         let name = name.into();
 
@@ -695,14 +703,14 @@ impl Trait {
     /// Returns the canonical node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the underlying canonical AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -711,34 +719,34 @@ impl Trait {
     /// Structural transformations should be performed through controlled AST
     /// transformation infrastructure.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the trait's source-level node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the complete declaration source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -763,7 +771,7 @@ impl Trait {
     /// Returns the optional source-level visibility node.
     #[inline]
     #[must_use]
-    pub fn visibility(&self) -> Option<NodeId> {
+    pub const fn visibility(&self) -> Option<NodeId> {
         self.visibility
     }
 
@@ -771,14 +779,14 @@ impl Trait {
     ///
     /// The supplied ID is not dereferenced or semantically interpreted.
     #[inline]
-    pub fn set_visibility(&mut self, visibility: Option<NodeId>) {
+    pub const fn set_visibility(&mut self, visibility: Option<NodeId>) {
         self.visibility = visibility;
     }
 
     /// Returns whether explicit source-level visibility is represented.
     #[inline]
     #[must_use]
-    pub fn has_visibility(&self) -> bool {
+    pub const fn has_visibility(&self) -> bool {
         self.visibility.is_some()
     }
 }
@@ -798,14 +806,14 @@ impl Trait {
     /// Returns the number of generic child references.
     #[inline]
     #[must_use]
-    pub fn generic_count(&self) -> usize {
+    pub const fn generic_count(&self) -> usize {
         self.generics.len()
     }
 
     /// Returns whether this trait has generic child nodes.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generics.is_empty()
     }
 
@@ -837,7 +845,7 @@ impl Trait {
     /// Returns the number of declared supertrait references.
     #[inline]
     #[must_use]
-    pub fn supertrait_count(&self) -> usize {
+    pub const fn supertrait_count(&self) -> usize {
         self.supertraits.len()
     }
 
@@ -874,14 +882,14 @@ impl Trait {
     /// Returns the number of direct member references.
     #[inline]
     #[must_use]
-    pub fn member_count(&self) -> usize {
+    pub const fn member_count(&self) -> usize {
         self.members.len()
     }
 
     /// Returns whether the trait contains no declared members.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -913,7 +921,7 @@ impl Trait {
     /// Returns the number of modifier references.
     #[inline]
     #[must_use]
-    pub fn modifier_count(&self) -> usize {
+    pub const fn modifier_count(&self) -> usize {
         self.modifiers.len()
     }
 
@@ -945,7 +953,7 @@ impl Trait {
     /// Returns the number of attributes.
     #[inline]
     #[must_use]
-    pub fn attribute_count(&self) -> usize {
+    pub const fn attribute_count(&self) -> usize {
         self.attributes.len()
     }
 
@@ -977,7 +985,7 @@ impl Trait {
     /// Returns the number of annotations.
     #[inline]
     #[must_use]
-    pub fn annotation_count(&self) -> usize {
+    pub const fn annotation_count(&self) -> usize {
         self.annotations.len()
     }
 
@@ -1009,7 +1017,7 @@ impl Trait {
     /// Returns the number of effects.
     #[inline]
     #[must_use]
-    pub fn effect_count(&self) -> usize {
+    pub const fn effect_count(&self) -> usize {
         self.effects.len()
     }
 
@@ -1041,7 +1049,7 @@ impl Trait {
     /// Returns the number of capability references.
     #[inline]
     #[must_use]
-    pub fn capability_count(&self) -> usize {
+    pub const fn capability_count(&self) -> usize {
         self.capabilities.len()
     }
 
@@ -1100,7 +1108,7 @@ impl Trait {
     #[inline]
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.visibility.is_some() as usize
+        usize::from(self.visibility.is_some())
             + self.generics.len()
             + self.supertraits.len()
             + self.members.len()
@@ -1136,6 +1144,10 @@ impl Trait {
     /// This function intentionally does not dereference child node IDs.
     ///
     /// Cross-node checks belong to the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] in these cases: a trait must have a non-empty source name; the embedded node does not have the native trait node kind.
     pub fn validate_structure(&self) -> Result<(), TraitError> {
         if self.name.is_empty() {
             return Err(TraitError::EmptyName);

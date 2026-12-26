@@ -586,29 +586,22 @@ pub mod source;
 // These modules contain source-language constructs built on the foundational
 // node infrastructure.
 
-#[cfg(feature = "full")]
 pub mod annotations;
 #[cfg(feature = "full")]
 pub mod builders;
 #[cfg(feature = "full")]
 pub mod capabilities;
-#[cfg(feature = "full")]
 pub mod declarations;
-#[cfg(feature = "full")]
 pub mod domains;
-#[cfg(feature = "full")]
 pub mod effects;
 #[cfg(feature = "full")]
 pub mod expressions;
 #[cfg(feature = "full")]
 pub mod generics;
-#[cfg(feature = "full")]
 pub mod paths;
 #[cfg(feature = "full")]
 pub mod patterns;
-#[cfg(feature = "full")]
 pub mod program;
-#[cfg(feature = "full")]
 pub mod resources;
 #[cfg(feature = "full")]
 pub mod statements;

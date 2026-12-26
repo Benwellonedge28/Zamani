@@ -323,6 +323,10 @@ impl PragmaNamespace {
     /// Creates a namespace after structural validation.
     ///
     /// The namespace is source data. This method does not consult a registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(value: impl Into<String>) -> PragmaResult<Self> {
         let value = value.into();
 
@@ -343,7 +347,7 @@ impl PragmaNamespace {
 
     /// Returns whether the namespace is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.value.is_empty()
     }
 }
@@ -366,6 +370,10 @@ pub struct PragmaName {
 
 impl PragmaName {
     /// Creates a validated pragma name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(value: impl Into<String>) -> PragmaResult<Self> {
         let value = value.into();
 
@@ -471,7 +479,7 @@ impl PragmaPayload {
 
     /// Creates a payload from already parsed arguments.
     #[must_use]
-    pub fn new(arguments: Vec<PragmaArgument>) -> Self {
+    pub const fn new(arguments: Vec<PragmaArgument>) -> Self {
         Self { arguments }
     }
 
@@ -483,13 +491,13 @@ impl PragmaPayload {
 
     /// Returns the number of arguments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether the payload has no arguments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -509,6 +517,15 @@ impl PragmaPayload {
     #[must_use]
     pub fn into_arguments(self) -> Vec<PragmaArgument> {
         self.arguments
+    }
+}
+
+impl<'a> IntoIterator for &'a PragmaPayload {
+    type Item = &'a PragmaArgument;
+    type IntoIter = std::slice::Iter<'a, PragmaArgument>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }
 
@@ -556,6 +573,10 @@ impl Pragma {
     /// The parser should use this constructor when the grammar treats the
     /// terminator as part of the surrounding statement or when no distinct
     /// terminator token exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(
         span: SourceSpan,
         namespace: PragmaNamespace,
@@ -575,6 +596,10 @@ impl Pragma {
     }
 
     /// Creates a pragma with a separately tracked terminator span.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn with_terminator(
         span: SourceSpan,
         namespace: PragmaNamespace,
@@ -602,19 +627,19 @@ impl Pragma {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &PragmaNamespace {
+    pub const fn namespace(&self) -> &PragmaNamespace {
         &self.namespace
     }
 
     /// Returns the pragma name.
     #[must_use]
-    pub fn name(&self) -> &PragmaName {
+    pub const fn name(&self) -> &PragmaName {
         &self.name
     }
 
     /// Returns the payload.
     #[must_use]
-    pub fn payload(&self) -> &PragmaPayload {
+    pub const fn payload(&self) -> &PragmaPayload {
         &self.payload
     }
 
@@ -626,7 +651,7 @@ impl Pragma {
 
     /// Returns whether the pragma has a namespace.
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -656,6 +681,10 @@ impl Pragma {
     ///
     /// It is therefore safe to call during parsing, AST validation,
     /// deserialization validation, fuzzing, and tooling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn validate(&self) -> PragmaResult<()> {
         if self.name.as_str().is_empty() {
             return Err(PragmaError::EmptyField { field: "name" });
@@ -681,7 +710,7 @@ impl Pragma {
             }
         }
 
-        for argument in self.payload.iter() {
+        for argument in &self.payload {
             if argument.span().source() != source {
                 return Err(PragmaError::SourceMismatch);
             }
@@ -703,7 +732,7 @@ impl Pragma {
 
     /// Returns the number of payload arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.payload.len()
     }
 }

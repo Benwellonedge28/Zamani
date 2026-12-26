@@ -624,6 +624,10 @@ impl Effect {
     /// Creates an effect with an opaque source-level value.
     ///
     /// The value is preserved by the AST and interpreted later.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: an explicit effect value was empty.
     pub fn with_value(
         node: Node,
         identity: EffectIdentity,
@@ -646,7 +650,8 @@ impl Effect {
     /// This convenience constructor is useful to parsers and builders because
     /// it prevents them from having to manually construct a `Node` followed by
     /// a separate effect construction step.
-    pub fn from_parts(
+    #[must_use]
+    pub const fn from_parts(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -663,6 +668,10 @@ impl Effect {
 
     /// Creates an effect directly from its foundational AST components with an
     /// opaque source-level value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when a structural invariant does not hold.
     pub fn from_parts_with_value(
         id: NodeId,
         span: Span,
@@ -678,56 +687,56 @@ impl Effect {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical effect node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source metadata.
     #[inline]
     #[must_use]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the effect identity.
     #[inline]
     #[must_use]
-    pub fn identity(&self) -> &EffectIdentity {
+    pub const fn identity(&self) -> &EffectIdentity {
         &self.identity
     }
 
@@ -761,7 +770,7 @@ impl Effect {
     /// Returns whether the effect has an explicit source-level value.
     #[inline]
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -772,6 +781,10 @@ impl Effect {
     /// An empty value is rejected because an empty value is indistinguishable
     /// from an absent value and therefore creates unnecessary ambiguity in the
     /// source representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: an explicit effect value was empty.
     pub fn replace_value(&mut self, value: Option<String>) -> Result<Option<String>, EffectError> {
         if let Some(ref value) = value {
             if value.is_empty() {
@@ -798,7 +811,7 @@ impl Effect {
         EffectDiagnosticSummary {
             id: self.id(),
             identity: self.identity.clone(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 

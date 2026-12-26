@@ -356,21 +356,17 @@ pub const fn function_node_kind() -> NodeKind {
 /// Visibility is language semantics, not hardware semantics.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum FunctionVisibility {
     /// Function is visible according to the public language visibility rules.
     Public,
 
     /// Function is visible only within its defining private scope.
+    #[default]
     Private,
 
     /// Function is visible according to protected/inherited visibility rules.
     Protected,
-}
-
-impl Default for FunctionVisibility {
-    fn default() -> Self {
-        Self::Private
-    }
 }
 
 impl fmt::Display for FunctionVisibility {
@@ -435,6 +431,10 @@ impl FunctionModifier {
     /// The value remains opaque to the AST.
     ///
     /// Semantic analysis determines its meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionModifierError`] in these cases: modifier value is empty.
     pub fn with_value(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -645,6 +645,10 @@ impl Function {
     ///
     /// Returns [`FunctionError`] when the function's local structural
     /// invariants cannot be satisfied.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the node"
+    )]
     pub fn new(
         id: NodeId,
         span: Span,
@@ -695,6 +699,10 @@ impl Function {
 
     /// Creates a function using default source-level metadata and private
     /// visibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when a structural invariant does not hold.
     pub fn simple(
         id: NodeId,
         span: Span,
@@ -722,34 +730,34 @@ impl Function {
     /// Returns the function's stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the function's node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the function's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns immutable source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -770,7 +778,7 @@ impl Function {
     /// Changes function visibility.
     ///
     /// This modifies source-level AST information only.
-    pub fn set_visibility(&mut self, visibility: FunctionVisibility) {
+    pub const fn set_visibility(&mut self, visibility: FunctionVisibility) {
         self.visibility = visibility;
     }
 
@@ -785,7 +793,7 @@ impl Function {
     ///
     /// Callers must preserve modifier validity.
     #[inline]
-    pub fn modifiers_mut(&mut self) -> &mut Vec<FunctionModifier> {
+    pub const fn modifiers_mut(&mut self) -> &mut Vec<FunctionModifier> {
         &mut self.modifiers
     }
 
@@ -809,7 +817,7 @@ impl Function {
     ///
     /// Structural validation must be run after mutation.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
@@ -817,6 +825,10 @@ impl Function {
     ///
     /// Returns an error when the ID duplicates an existing generic parameter or
     /// equals the function's own ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a child ID was repeated.
     pub fn push_generic_parameter(&mut self, parameter: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "generic parameter", parameter)?;
 
@@ -840,13 +852,17 @@ impl Function {
 
     /// Returns mutable access to function parameter IDs.
     #[inline]
-    pub fn parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.parameters
     }
 
     /// Adds one function parameter.
     ///
     /// Parameter ordering is significant and is therefore preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a child ID was repeated.
     pub fn push_parameter(&mut self, parameter: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "parameter", parameter)?;
 
@@ -864,13 +880,17 @@ impl Function {
     /// Returns the optional return-type node.
     #[inline]
     #[must_use]
-    pub fn return_type(&self) -> Option<NodeId> {
+    pub const fn return_type(&self) -> Option<NodeId> {
         self.return_type
     }
 
     /// Replaces the optional return-type node.
     ///
     /// Passing `None` removes the explicit return type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when a structural invariant does not hold.
     pub fn set_return_type(&mut self, return_type: Option<NodeId>) -> Result<(), FunctionError> {
         validate_optional_child_id(self.id(), "return type", return_type)?;
         self.return_type = return_type;
@@ -880,11 +900,15 @@ impl Function {
     /// Returns the function body node ID.
     #[inline]
     #[must_use]
-    pub fn body(&self) -> NodeId {
+    pub const fn body(&self) -> NodeId {
         self.body
     }
 
     /// Replaces the function body node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when a structural invariant does not hold.
     pub fn set_body(&mut self, body: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "body", body)?;
         self.body = body;
@@ -900,11 +924,15 @@ impl Function {
 
     /// Returns mutable access to effect node IDs.
     #[inline]
-    pub fn effects_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn effects_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.effects
     }
 
     /// Adds an effect reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a child ID was repeated.
     pub fn push_effect(&mut self, effect: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "effect", effect)?;
 
@@ -928,11 +956,15 @@ impl Function {
 
     /// Returns mutable access to capability node IDs.
     #[inline]
-    pub fn capabilities_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn capabilities_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.capabilities
     }
 
     /// Adds a capability reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a child ID was repeated.
     pub fn push_capability(&mut self, capability: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "capability", capability)?;
 
@@ -956,11 +988,15 @@ impl Function {
 
     /// Returns mutable access to contract node IDs.
     #[inline]
-    pub fn contracts_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn contracts_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.contracts
     }
 
     /// Adds a contract reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a child ID was repeated.
     pub fn push_contract(&mut self, contract: NodeId) -> Result<(), FunctionError> {
         validate_child_id(self.id(), "contract", contract)?;
 
@@ -992,28 +1028,28 @@ impl Function {
     /// Returns whether this function has generic parameters.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
     /// Returns whether this function has effects.
     #[inline]
     #[must_use]
-    pub fn has_effects(&self) -> bool {
+    pub const fn has_effects(&self) -> bool {
         !self.effects.is_empty()
     }
 
     /// Returns whether this function has capability requirements.
     #[inline]
     #[must_use]
-    pub fn has_capabilities(&self) -> bool {
+    pub const fn has_capabilities(&self) -> bool {
         !self.capabilities.is_empty()
     }
 
     /// Returns whether this function has contracts.
     #[inline]
     #[must_use]
-    pub fn has_contracts(&self) -> bool {
+    pub const fn has_contracts(&self) -> bool {
         !self.contracts.is_empty()
     }
 
@@ -1022,14 +1058,14 @@ impl Function {
     /// This is a collection length, not a language-level limit.
     #[inline]
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns the number of generic parameters.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
@@ -1054,6 +1090,10 @@ impl Function {
     /// Therefore it cannot validate whether the IDs actually exist in the
     /// enclosing AST store. That is intentionally left to graph-level AST
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: function has an unexpected node kind.
     pub fn validate(&self) -> Result<(), FunctionError> {
         if !self.kind().is_core() || self.kind().as_core() != Some(CoreNodeKind::Function) {
             return Err(FunctionError::InvalidNodeKind {

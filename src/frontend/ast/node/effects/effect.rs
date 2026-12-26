@@ -570,6 +570,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use core::fmt;
+use core::fmt::Write as _;
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
@@ -875,29 +876,29 @@ impl Effect {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns the mutable common AST node.
     #[inline]
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns this effect's stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
-        self.node.id
+    pub const fn id(&self) -> NodeId {
+        self.node.id()
     }
 
     /// Returns this effect's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.node.span
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Returns the effect's source name.
@@ -912,14 +913,14 @@ impl Effect {
     /// Returns the effect name's UTF-8 byte length.
     #[inline]
     #[must_use]
-    pub fn name_byte_len(&self) -> usize {
+    pub const fn name_byte_len(&self) -> usize {
         self.name.len()
     }
 
     /// Returns whether the source name is empty.
     #[inline]
     #[must_use]
-    pub fn is_name_empty(&self) -> bool {
+    pub const fn is_name_empty(&self) -> bool {
         self.name.is_empty()
     }
 
@@ -933,14 +934,14 @@ impl Effect {
     /// Returns the number of generic-parameter references.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether this effect has generic parameters.
     #[inline]
     #[must_use]
-    pub fn has_generic_parameters(&self) -> bool {
+    pub const fn has_generic_parameters(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
@@ -961,14 +962,14 @@ impl Effect {
     /// Returns the number of parameter references.
     #[inline]
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns whether this effect has parameters.
     #[inline]
     #[must_use]
-    pub fn has_parameters(&self) -> bool {
+    pub const fn has_parameters(&self) -> bool {
         !self.parameters.is_empty()
     }
 
@@ -982,7 +983,7 @@ impl Effect {
     /// Returns the optional return-type node reference.
     #[inline]
     #[must_use]
-    pub fn return_type(&self) -> Option<NodeId> {
+    pub const fn return_type(&self) -> Option<NodeId> {
         self.return_type
     }
 
@@ -1083,7 +1084,7 @@ impl Effect {
     /// Sets the optional return-type reference.
     ///
     /// Semantic interpretation of that node belongs to semantic analysis.
-    pub fn set_return_type(&mut self, return_type: Option<NodeId>) {
+    pub const fn set_return_type(&mut self, return_type: Option<NodeId>) {
         self.return_type = return_type;
     }
 
@@ -1098,7 +1099,7 @@ impl Effect {
     }
 
     /// Removes the explicit return-type reference.
-    pub fn clear_return_type(&mut self) {
+    pub const fn clear_return_type(&mut self) {
         self.return_type = None;
     }
 
@@ -1118,6 +1119,10 @@ impl Effect {
 
     /// Validates local structural invariants without imposing compiler
     /// resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> Result<(), EffectValidationError> {
         self.validate_structure_with_policy(&EffectValidationPolicy::unrestricted())
     }
@@ -1129,11 +1134,15 @@ impl Effect {
     ///
     /// Resolution requires the canonical AST store and belongs to the
     /// structural-validation/semantic-analysis orchestration layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] in these cases: the common node has the wrong AST kind; the effect's source name is empty; the effect name exceeds a configured compiler-policy limit; the generic-parameter collection exceeds a configured policy limit; the parameter collection exceeds a configured policy limit; the effect references itself as a generic parameter; the effect references itself as a parameter; the effect references itself as its return type; a generic-parameter reference appears more than once; a parameter reference appears more than once.
     pub fn validate_structure_with_policy(
         &self,
         policy: &EffectValidationPolicy,
     ) -> Result<(), EffectValidationError> {
-        let actual_kind = self.node.kind;
+        let actual_kind = self.node.kind_owned();
 
         if actual_kind != effect_node_kind() {
             return Err(EffectValidationError::WrongNodeKind {
@@ -1173,17 +1182,13 @@ impl Effect {
             }
         }
 
-        let self_id = self.node.id;
+        let self_id = self.node.id();
 
-        if self
-            .generic_parameters
-            .iter()
-            .any(|&node_id| node_id == self_id)
-        {
+        if self.generic_parameters.contains(&self_id) {
             return Err(EffectValidationError::SelfReferenceAsGenericParameter);
         }
 
-        if self.parameters.iter().any(|&node_id| node_id == self_id) {
+        if self.parameters.contains(&self_id) {
             return Err(EffectValidationError::SelfReferenceAsParameter);
         }
 
@@ -1231,7 +1236,7 @@ impl Effect {
                     output.push_str(", ");
                 }
 
-                output.push_str(&format!("{node_id:?}"));
+                let _ = write!(output, "{node_id:?}");
             }
 
             output.push('>');
@@ -1349,11 +1354,14 @@ mod tests {
     use super::*;
 
     fn test_span() -> Span {
-        Span::point(SourceId::from_raw(1), Default::default())
+        Span::point(
+            SourceId::from_raw(1),
+            super::super::super::source::SourceOffset::default(),
+        )
     }
 
     fn test_id(raw: u64) -> NodeId {
-        NodeId::from_raw(raw)
+        NodeId::new(raw).expect("test node IDs are non-zero")
     }
 
     #[test]
@@ -1371,7 +1379,7 @@ mod tests {
         assert_eq!(effect.generic_parameter_count(), 1);
         assert_eq!(effect.parameter_count(), 1);
         assert_eq!(effect.return_type(), Some(test_id(4)));
-        assert_eq!(effect.node().kind, effect_node_kind());
+        assert_eq!(effect.node().kind_owned(), effect_node_kind());
     }
 
     #[test]

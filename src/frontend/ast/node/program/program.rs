@@ -317,6 +317,10 @@ impl Program {
     /// parsing its first top-level item.
     ///
     /// The supplied node must have `CoreNodeKind::Program`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramConstructionError`] when a structural invariant does not hold.
     pub fn empty(node: Node) -> Result<Self, ProgramConstructionError> {
         Self::try_new(node, Vec::new())
     }
@@ -328,7 +332,8 @@ impl Program {
     ///
     /// The constructor does not manufacture a node ID. The caller remains
     /// responsible for deterministic allocation through `NodeIdAllocator`.
-    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata) -> Self {
+    #[must_use]
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata) -> Self {
         let node = Node::new(id, NodeKind::core(CoreNodeKind::Program), span, metadata);
 
         Self {
@@ -341,6 +346,7 @@ impl Program {
     ///
     /// The root identity and source span remain explicit because silently
     /// manufacturing them would weaken deterministic source construction.
+    #[must_use]
     pub fn without_metadata(id: NodeId, span: Span) -> Self {
         Self::new(id, span, NodeMetadata::default())
     }
@@ -355,13 +361,15 @@ impl Program {
     /// - qubits;
     /// - hardware resources.
     #[inline]
-    pub fn child_count(&self) -> usize {
+    #[must_use]
+    pub const fn child_count(&self) -> usize {
         self.children.len()
     }
 
     /// Returns `true` when the program contains no direct top-level children.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.children.is_empty()
     }
 
@@ -369,6 +377,7 @@ impl Program {
     ///
     /// The returned slice does not expose the program's internal allocation.
     #[inline]
+    #[must_use]
     pub fn children(&self) -> &[NodeId] {
         &self.children
     }
@@ -377,18 +386,21 @@ impl Program {
     ///
     /// Returns `None` when the index is outside the program.
     #[inline]
+    #[must_use]
     pub fn child(&self, index: usize) -> Option<NodeId> {
         self.children.get(index).copied()
     }
 
     /// Returns the first child ID, if one exists.
     #[inline]
+    #[must_use]
     pub fn first_child(&self) -> Option<NodeId> {
         self.children.first().copied()
     }
 
     /// Returns the last child ID, if one exists.
     #[inline]
+    #[must_use]
     pub fn last_child(&self) -> Option<NodeId> {
         self.children.last().copied()
     }
@@ -416,6 +428,7 @@ impl Program {
     /// It is intended for occasional queries. Bulk validation uses a
     /// `HashSet` to avoid quadratic duplicate detection.
     #[inline]
+    #[must_use]
     pub fn contains_child(&self, id: NodeId) -> bool {
         self.children.contains(&id)
     }
@@ -453,6 +466,10 @@ impl Program {
     /// This method deliberately uses the standard `Vec` insertion semantics;
     /// callers constructing very large programs should prefer append-oriented
     /// construction when source order permits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramMutationError`] in these cases: a program cannot directly contain itself; a direct child identity is already present; an insertion index lies outside the current child sequence.
     pub fn insert_child(&mut self, index: usize, id: NodeId) -> Result<(), ProgramMutationError> {
         if id == self.id() {
             return Err(ProgramMutationError::SelfReference { id });
@@ -523,6 +540,10 @@ impl Program {
     /// This is the fallible variant useful to infrastructure that wants to
     /// handle allocation failure as a normal error rather than relying on the
     /// process-level allocation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramCapacityError`] when a structural invariant does not hold.
     pub fn try_reserve_children(&mut self, additional: usize) -> Result<(), ProgramCapacityError> {
         self.children
             .try_reserve(additional)
@@ -546,6 +567,10 @@ impl Program {
     /// Storage-level validation must additionally check that every child ID
     /// resolves to exactly one concrete node and that the resolved node is
     /// structurally legal in a program-root position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramValidationError`] in these cases: the root node violates the program-root contract; the program directly contains itself; a direct child occurs more than once.
     pub fn validate(&self) -> Result<(), ProgramValidationError> {
         Self::validate_root_node(&self.node).map_err(ProgramValidationError::InvalidRoot)?;
 
@@ -566,6 +591,7 @@ impl Program {
 
     /// Returns the AST program schema version.
     #[inline]
+    #[must_use]
     pub const fn schema_version() -> u16 {
         PROGRAM_AST_SCHEMA_VERSION
     }
@@ -575,11 +601,12 @@ impl Program {
     /// This intentionally excludes metadata so diagnostics cannot accidentally
     /// materialize potentially large extension payloads.
     #[inline]
+    #[must_use]
     pub fn diagnostic_summary(&self) -> ProgramDiagnosticSummary {
         ProgramDiagnosticSummary {
             id: self.id(),
             child_count: self.child_count(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 
@@ -680,8 +707,7 @@ impl fmt::Display for ProgramConstructionError {
         match self {
             Self::InvalidRootKind { actual } => write!(
                 formatter,
-                "invalid AST program root kind: expected zamani::program, got {}",
-                actual
+                "invalid AST program root kind: expected zamani::program, got {actual}"
             ),
             Self::SelfReference { id } => write!(
                 formatter,

@@ -29,11 +29,13 @@
 //!
 //! Zamani's source representation follows:
 //!
-//!     Program Once
-//!     Compile Once
-//!     Run Everywhere
-//!     Anywhere
-//!     Forever
+//! ```text
+//! Program Once
+//! Compile Once
+//! Run Everywhere
+//! Anywhere
+//! Forever
+//! ```
 //!
 //! Domain annotations therefore use open, namespaced identities and
 //! source-preserving values. They must not encode an artificial finite list
@@ -113,7 +115,9 @@
 //!
 //! Annotation identity is represented as:
 //!
-//!     namespace + name
+//! ```text
+//! namespace + name
+//! ```
 //!
 //! rather than a closed enum.
 //!
@@ -200,6 +204,10 @@ impl DomainAnnotation {
     /// Creates a marker annotation.
     ///
     /// A marker has an identity but no explicit value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DomainAnnotationError>
     where
         N: Into<String>,
@@ -212,6 +220,10 @@ impl DomainAnnotation {
     }
 
     /// Creates a value-bearing annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn with_value<N, S>(
         namespace: N,
         name: S,
@@ -232,7 +244,7 @@ impl DomainAnnotation {
 
     /// Creates an annotation from an already validated identity.
     #[must_use]
-    pub fn from_identity(identity: DomainAnnotationId) -> Self {
+    pub const fn from_identity(identity: DomainAnnotationId) -> Self {
         Self {
             identity,
             value: None,
@@ -243,6 +255,10 @@ impl DomainAnnotation {
     ///
     /// This constructor does not reinterpret the value. It preserves the
     /// source-level structure exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn from_parts(
         identity: DomainAnnotationId,
         value: Option<DomainAnnotationValue>,
@@ -254,7 +270,7 @@ impl DomainAnnotation {
 
     /// Returns the stable annotation identity.
     #[must_use]
-    pub fn identity(&self) -> &DomainAnnotationId {
+    pub const fn identity(&self) -> &DomainAnnotationId {
         &self.identity
     }
 
@@ -272,19 +288,19 @@ impl DomainAnnotation {
 
     /// Returns the optional annotation value.
     #[must_use]
-    pub fn value(&self) -> Option<&DomainAnnotationValue> {
+    pub const fn value(&self) -> Option<&DomainAnnotationValue> {
         self.value.as_ref()
     }
 
     /// Returns whether this is a marker annotation.
     #[must_use]
-    pub fn is_marker(&self) -> bool {
+    pub const fn is_marker(&self) -> bool {
         self.value.is_none()
     }
 
     /// Returns whether this annotation has an explicit value.
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -300,11 +316,15 @@ impl DomainAnnotation {
     ///
     /// This is suitable for deterministic identity-based lookup.
     #[must_use]
-    pub fn key(&self) -> &DomainAnnotationId {
+    pub const fn key(&self) -> &DomainAnnotationId {
         &self.identity
     }
 
     /// Validates the complete annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
         self.identity.validate()?;
 
@@ -365,6 +385,10 @@ pub struct DomainAnnotationId {
 
 impl DomainAnnotationId {
     /// Creates and validates a domain annotation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DomainAnnotationError>
     where
         N: Into<String>,
@@ -414,6 +438,10 @@ impl DomainAnnotationId {
     /// This deliberately does not impose a language-wide identifier grammar.
     /// Extension-specific grammar belongs to the corresponding parser or
     /// semantic registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
         validate_identity_component(AnnotationComponent::Namespace, &self.namespace)?;
 
@@ -522,13 +550,51 @@ pub enum DomainAnnotationValue {
     Expression(DomainAnnotationNodeRef),
 
     /// Ordered sequence.
-    List(Vec<DomainAnnotationValue>),
+    List(Vec<Self>),
 
     /// Ordered key/value object.
     ///
     /// `Vec` is intentional: source order is observable for diagnostics,
     /// deterministic serialization, and source-preserving tooling.
     Object(Vec<DomainAnnotationField>),
+}
+
+/// Writes the value in annotation-argument form: strings and characters
+/// quoted, paths joined with `::`, lists in `[...]` and objects in `{...}`.
+impl fmt::Display for DomainAnnotationValue {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unit => formatter.write_str("()"),
+            Self::Bool(value) => write!(formatter, "{value}"),
+            Self::Integer(text) | Self::Real(text) | Self::Symbol(text) => {
+                formatter.write_str(text)
+            }
+            Self::String(text) => write!(formatter, "{text:?}"),
+            Self::Char(character) => write!(formatter, "{character:?}"),
+            Self::Path(segments) => formatter.write_str(&segments.join("::")),
+            Self::Expression(reference) => write!(formatter, "{reference}"),
+            Self::List(values) => {
+                formatter.write_str("[")?;
+                for (index, value) in values.iter().enumerate() {
+                    if index > 0 {
+                        formatter.write_str(", ")?;
+                    }
+                    write!(formatter, "{value}")?;
+                }
+                formatter.write_str("]")
+            }
+            Self::Object(fields) => {
+                formatter.write_str("{")?;
+                for (index, field) in fields.iter().enumerate() {
+                    if index > 0 {
+                        formatter.write_str(", ")?;
+                    }
+                    write!(formatter, "{} = {}", field.name, field.value)?;
+                }
+                formatter.write_str("}")
+            }
+        }
+    }
 }
 
 impl DomainAnnotationValue {
@@ -562,25 +628,25 @@ impl DomainAnnotationValue {
 
     /// Creates an ordered list.
     #[must_use]
-    pub fn list(values: Vec<Self>) -> Self {
+    pub const fn list(values: Vec<Self>) -> Self {
         Self::List(values)
     }
 
     /// Creates an ordered object.
     #[must_use]
-    pub fn object(fields: Vec<DomainAnnotationField>) -> Self {
+    pub const fn object(fields: Vec<DomainAnnotationField>) -> Self {
         Self::Object(fields)
     }
 
     /// Creates an expression reference.
     #[must_use]
-    pub fn expression(reference: DomainAnnotationNodeRef) -> Self {
+    pub const fn expression(reference: DomainAnnotationNodeRef) -> Self {
         Self::Expression(reference)
     }
 
     /// Returns whether this is an explicit unit value.
     #[must_use]
-    pub fn is_unit(&self) -> bool {
+    pub const fn is_unit(&self) -> bool {
         matches!(self, Self::Unit)
     }
 
@@ -590,7 +656,7 @@ impl DomainAnnotationValue {
     /// by validation infrastructure before an external traversal budget has
     /// been established.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         match self {
             Self::Unit
             | Self::Bool(_)
@@ -613,6 +679,10 @@ impl DomainAnnotationValue {
     ///
     /// Recursive validation is intentionally explicit and iterative so that
     /// deeply nested annotation values do not consume the Rust call stack.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
         let mut stack = vec![self];
 
@@ -674,6 +744,10 @@ pub struct DomainAnnotationField {
 
 impl DomainAnnotationField {
     /// Creates an object field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn new<S: Into<String>>(
         name: S,
         value: DomainAnnotationValue,
@@ -695,7 +769,7 @@ impl DomainAnnotationField {
 
     /// Returns the field value.
     #[must_use]
-    pub fn value(&self) -> &DomainAnnotationValue {
+    pub const fn value(&self) -> &DomainAnnotationValue {
         &self.value
     }
 
@@ -706,6 +780,10 @@ impl DomainAnnotationField {
     }
 
     /// Validates the field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), DomainAnnotationError> {
         validate_value_text(AnnotationValueComponent::ObjectField, &self.name)?;
 
@@ -955,10 +1033,8 @@ fn validate_identity_component(
         return Err(DomainAnnotationError::EmptyIdentityComponent { component });
     }
 
-    if value.trim() != value {
-        return Err(DomainAnnotationError::IdentityBoundaryWhitespace { component });
-    }
-
+    // Control characters are reported first: some (`\n`, `\t`) are also
+    // whitespace, and the more specific error is the useful one.
     for (byte_index, character) in value.char_indices() {
         if character.is_control() {
             return Err(DomainAnnotationError::IdentityControlCharacter {
@@ -966,6 +1042,10 @@ fn validate_identity_component(
                 byte_index,
             });
         }
+    }
+
+    if value.trim() != value {
+        return Err(DomainAnnotationError::IdentityBoundaryWhitespace { component });
     }
 
     Ok(())

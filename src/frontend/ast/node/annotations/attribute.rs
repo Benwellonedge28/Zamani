@@ -236,7 +236,7 @@ impl Attribute {
     /// @inline
     /// ```
     #[must_use]
-    pub fn flag(name: AttributeName, span: Span) -> Self {
+    pub const fn flag(name: AttributeName, span: Span) -> Self {
         Self {
             name,
             arguments: Vec::new(),
@@ -246,7 +246,7 @@ impl Attribute {
 
     /// Creates an attribute with ordered arguments.
     #[must_use]
-    pub fn new(name: AttributeName, arguments: Vec<AttributeArgument>, span: Span) -> Self {
+    pub const fn new(name: AttributeName, arguments: Vec<AttributeArgument>, span: Span) -> Self {
         Self {
             name,
             arguments,
@@ -257,7 +257,7 @@ impl Attribute {
     /// Returns the attribute identity.
     #[inline]
     #[must_use]
-    pub fn name(&self) -> &AttributeName {
+    pub const fn name(&self) -> &AttributeName {
         &self.name
     }
 
@@ -273,7 +273,7 @@ impl Attribute {
     /// This method changes only source representation. It does not perform
     /// semantic interpretation.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<AttributeArgument> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<AttributeArgument> {
         &mut self.arguments
     }
 
@@ -293,7 +293,7 @@ impl Attribute {
     }
 
     /// Replaces the source span.
-    pub fn set_span(&mut self, span: Span) {
+    pub const fn set_span(&mut self, span: Span) {
         self.span = span;
     }
 
@@ -312,14 +312,14 @@ impl Attribute {
     /// Returns whether the attribute has no arguments.
     #[inline]
     #[must_use]
-    pub fn is_flag(&self) -> bool {
+    pub const fn is_flag(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns whether at least one argument is present.
     #[inline]
     #[must_use]
-    pub fn has_arguments(&self) -> bool {
+    pub const fn has_arguments(&self) -> bool {
         !self.arguments.is_empty()
     }
 
@@ -334,6 +334,10 @@ impl Attribute {
     /// - whether its values have the correct semantic type;
     /// - whether a target supports it;
     /// - whether a quantum backend supports it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: an argument contains an invalid value.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         self.name.validate()?;
 
@@ -413,7 +417,7 @@ impl AttributeName {
     /// Returns whether the name has a namespace.
     #[inline]
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -430,11 +434,15 @@ impl AttributeName {
     /// Returns the number of namespace components.
     #[inline]
     #[must_use]
-    pub fn namespace_depth(&self) -> usize {
+    pub const fn namespace_depth(&self) -> usize {
         self.namespace.len()
     }
 
     /// Validates the structural identifier representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: namespace contains an empty component.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         validate_identifier(&self.name)?;
 
@@ -492,7 +500,7 @@ pub enum AttributeArgument {
 impl AttributeArgument {
     /// Creates a positional argument.
     #[must_use]
-    pub fn positional(value: AttributeValue) -> Self {
+    pub const fn positional(value: AttributeValue) -> Self {
         Self::Positional(value)
     }
 
@@ -508,19 +516,17 @@ impl AttributeArgument {
     /// Returns the argument value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         match self {
-            Self::Positional(value) => value,
-            Self::Named { value, .. } => value,
+            Self::Positional(value) | Self::Named { value, .. } => value,
         }
     }
 
     /// Returns mutable access to the argument value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AttributeValue {
+    pub const fn value_mut(&mut self) -> &mut AttributeValue {
         match self {
-            Self::Positional(value) => value,
-            Self::Named { value, .. } => value,
+            Self::Positional(value) | Self::Named { value, .. } => value,
         }
     }
 
@@ -537,11 +543,15 @@ impl AttributeArgument {
     /// Returns whether this argument is named.
     #[inline]
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         matches!(self, Self::Named { .. })
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         match self {
             Self::Positional(value) => value.validate(),
@@ -594,7 +604,7 @@ pub enum AttributeValue {
     Path(Vec<String>),
 
     /// Ordered collection of values.
-    Array(Vec<AttributeValue>),
+    Array(Vec<Self>),
 
     /// Ordered object-like collection.
     ///
@@ -615,20 +625,22 @@ pub enum AttributeValue {
 impl AttributeValue {
     /// Returns whether this value is a collection.
     #[must_use]
-    pub fn is_collection(&self) -> bool {
+    pub const fn is_collection(&self) -> bool {
         matches!(self, Self::Array(_) | Self::Object(_))
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: identifier value is empty; path contains no segments; path contains an empty segment.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         match self {
             Self::Boolean(_) | Self::String(_) | Self::Character(_) | Self::Null => Ok(()),
 
             Self::Nested(attribute) => attribute.validate(),
 
-            Self::Integer(value) => validate_non_empty_literal(value),
-
-            Self::Float(value) => validate_non_empty_literal(value),
+            Self::Integer(value) | Self::Float(value) => validate_non_empty_literal(value),
 
             Self::Identifier(value) => {
                 if value.is_empty() {
@@ -708,17 +720,21 @@ impl AttributeObjectEntry {
     /// Returns the object value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         &self.value
     }
 
     /// Returns mutable access to the object value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AttributeValue {
+    pub const fn value_mut(&mut self) -> &mut AttributeValue {
         &mut self.value
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: object key is empty.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         if self.key.is_empty() {
             return Err(AttributeValidationError::EmptyObjectKey);
@@ -768,7 +784,7 @@ pub enum AttributeValidationError {
         index: usize,
 
         /// Underlying validation error.
-        source: Box<AttributeValidationError>,
+        source: Box<Self>,
     },
 
     /// Identifier value is empty.
@@ -859,11 +875,8 @@ fn validate_identifier(value: &str) -> Result<(), AttributeValidationError> {
 
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(character) => character,
-        None => {
-            return Err(AttributeValidationError::EmptyName);
-        }
+    let Some(first) = characters.next() else {
+        return Err(AttributeValidationError::EmptyName);
     };
 
     if !(first == '_' || first.is_ascii_alphabetic()) {
@@ -884,7 +897,7 @@ fn validate_identifier(value: &str) -> Result<(), AttributeValidationError> {
 }
 
 /// Validates a lexical literal without interpreting its numeric semantics.
-fn validate_non_empty_literal(value: &str) -> Result<(), AttributeValidationError> {
+const fn validate_non_empty_literal(value: &str) -> Result<(), AttributeValidationError> {
     if value.is_empty() {
         Err(AttributeValidationError::EmptyLiteral)
     } else {

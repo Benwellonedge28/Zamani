@@ -413,6 +413,10 @@ impl Directive {
     /// `CoreNodeKind::Directive`.
     ///
     /// This constructor intentionally does not rewrite the node kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveError`] when a structural invariant does not hold.
     pub fn new(
         node: Node,
         namespace: Option<impl Into<String>>,
@@ -424,6 +428,10 @@ impl Directive {
     /// Creates a directive with ordered source arguments.
     ///
     /// No semantic interpretation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveError`] when a structural invariant does not hold.
     pub fn with_arguments(
         node: Node,
         namespace: Option<impl Into<String>>,
@@ -453,7 +461,7 @@ impl Directive {
 
     /// Returns mutable access to the canonical node container.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -483,21 +491,21 @@ impl Directive {
     /// Mutating arguments changes source-level AST data only. It does not
     /// execute or interpret the directive.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<DirectiveArgument> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<DirectiveArgument> {
         &mut self.arguments
     }
 
     /// Returns the number of source-level arguments.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether the directive has no arguments.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -521,8 +529,9 @@ impl Directive {
     /// [`Self::name`] when allocation is unnecessary.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        match self.namespace() {
-            Some(namespace) => {
+        self.namespace().map_or_else(
+            || self.name.clone(),
+            |namespace| {
                 let capacity = namespace
                     .len()
                     .saturating_add(1)
@@ -533,9 +542,8 @@ impl Directive {
                 result.push('.');
                 result.push_str(&self.name);
                 result
-            }
-            None => self.name.clone(),
-        }
+            },
+        )
     }
 
     /// Returns the canonical native AST node kind expected by this type.
@@ -580,6 +588,10 @@ impl Directive {
     /// Performs local structural validation.
     ///
     /// This method intentionally does not interpret directive semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveError`] in these cases: the directive node has the wrong AST node kind; an argument belongs to another source unit; an argument span lies outside the directive span.
     pub fn validate_structure(&self) -> Result<(), DirectiveError> {
         if !self.has_expected_kind() {
             return Err(DirectiveError::InvalidNodeKind {
@@ -662,14 +674,22 @@ pub struct DirectiveArgument {
 
 impl DirectiveArgument {
     /// Creates a positional directive argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveArgumentError`] when a structural invariant does not hold.
     pub fn positional(
         value: impl Into<String>,
         span: Span,
     ) -> Result<Self, DirectiveArgumentError> {
-        Self::new(None, value, span)
+        Self::new(None::<String>, value, span)
     }
 
     /// Creates a named directive argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveArgumentError`] when a structural invariant does not hold.
     pub fn named(
         name: impl Into<String>,
         value: impl Into<String>,
@@ -683,6 +703,10 @@ impl DirectiveArgument {
     /// Empty values are allowed because some directive grammars may assign
     /// meaning to an explicitly empty source payload. Empty argument names are
     /// rejected because a named argument requires an actual name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveArgumentError`] when a structural invariant does not hold.
     pub fn new(
         name: Option<impl Into<String>>,
         value: impl Into<String>,
@@ -692,7 +716,7 @@ impl DirectiveArgument {
         let value = value.into();
 
         if let Some(name) = name.as_deref() {
-            validate_component("argument name", name)?;
+            validate_argument_component("argument name", name)?;
         }
 
         Ok(Self { name, value, span })
@@ -722,21 +746,25 @@ impl DirectiveArgument {
     /// Returns whether this is a named argument.
     #[inline]
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         self.name.is_some()
     }
 
     /// Returns whether this is a positional argument.
     #[inline]
     #[must_use]
-    pub fn is_positional(&self) -> bool {
+    pub const fn is_positional(&self) -> bool {
         self.name.is_none()
     }
 
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DirectiveArgumentError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> Result<(), DirectiveArgumentError> {
         if let Some(name) = self.name.as_deref() {
-            validate_component("argument name", name)?;
+            validate_argument_component("argument name", name)?;
         }
 
         Ok(())
@@ -809,24 +837,21 @@ impl fmt::Display for DirectiveError {
                 character,
             } => write!(
                 formatter,
-                "directive {component} contains invalid character {:?}",
-                character
+                "directive {component} contains invalid character {character:?}"
             ),
             Self::ArgumentSpanSourceMismatch {
                 directive_source,
                 argument_source,
             } => write!(
                 formatter,
-                "directive argument belongs to source {}, but directive belongs to source {}",
-                argument_source, directive_source
+                "directive argument belongs to source {argument_source}, but directive belongs to source {directive_source}"
             ),
             Self::ArgumentSpanOutsideDirective {
                 directive_span,
                 argument_span,
             } => write!(
                 formatter,
-                "directive argument span {} is outside directive span {}",
-                argument_span, directive_span
+                "directive argument span {argument_span} is outside directive span {directive_span}"
             ),
             Self::InvalidArgument { error } => {
                 write!(formatter, "invalid directive argument: {error}")
@@ -838,7 +863,7 @@ impl fmt::Display for DirectiveError {
 impl std::error::Error for DirectiveError {}
 
 impl DirectiveError {
-    fn expected_kind_text() -> &'static str {
+    const fn expected_kind_text() -> &'static str {
         "zamani:directive"
     }
 }
@@ -879,14 +904,36 @@ impl fmt::Display for DirectiveArgumentError {
                 character,
             } => write!(
                 formatter,
-                "directive {component} contains invalid character {:?}",
-                character
+                "directive {component} contains invalid character {character:?}"
             ),
         }
     }
 }
 
 impl std::error::Error for DirectiveArgumentError {}
+
+/// Validates a directive argument name, under the same rules as a
+/// directive identity component.
+fn validate_argument_component(
+    component: &'static str,
+    value: &str,
+) -> Result<(), DirectiveArgumentError> {
+    if value.is_empty() {
+        return Err(DirectiveArgumentError::EmptyComponent { component });
+    }
+
+    if let Some(character) = value
+        .chars()
+        .find(|character| character.is_control() || character.is_whitespace())
+    {
+        return Err(DirectiveArgumentError::InvalidComponentCharacter {
+            component,
+            character,
+        });
+    }
+
+    Ok(())
+}
 
 /// Validates an optional directive identity component.
 fn validate_optional_component(
@@ -927,6 +974,7 @@ fn validate_component(component: &'static str, value: &str) -> Result<(), Direct
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::metadata::NodeMetadata;
     use super::super::super::node_id::NodeId;
     use super::super::super::node_kind::{CoreNodeKind, NodeKind};
     use super::super::super::source::{SourceId, SourceOffset};
@@ -946,7 +994,7 @@ mod tests {
             NodeId::new(1).expect("test node ID must be non-zero"),
             CoreNodeKind::Directive.into(),
             span(0, 20),
-            Default::default(),
+            NodeMetadata::default(),
         )
     }
 
@@ -1052,7 +1100,7 @@ mod tests {
             NodeId::new(2).expect("test node ID must be non-zero"),
             CoreNodeKind::Attribute.into(),
             span(0, 10),
-            Default::default(),
+            NodeMetadata::default(),
         );
 
         let directive = Directive::new(wrong_node, None::<String>, "using")
@@ -1113,7 +1161,7 @@ mod tests {
             NodeId::new(u64::MAX).expect("maximum non-zero node ID is valid"),
             CoreNodeKind::Directive.into(),
             span(0, 1),
-            Default::default(),
+            NodeMetadata::default(),
         );
 
         let directive = Directive::new(large_node, None::<String>, "using")

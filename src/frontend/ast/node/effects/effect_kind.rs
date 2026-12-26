@@ -95,7 +95,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - routing;
 //! - scheduling;
 //! - calibration;
@@ -128,7 +128,7 @@
 //! Compiler resource protection belongs to an explicit configurable compiler
 //! policy, not to the language-level identity represented here.
 //!
-//! ## EffectKind versus Effect
+//! ## `EffectKind` versus Effect
 //!
 //! `Effect` and `EffectKind` have different responsibilities.
 //!
@@ -236,7 +236,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM.
+//! - `OpenQASM`.
 //!
 //! Keeping this file independent is intentional. Higher-level effect nodes
 //! may consume `EffectKind`; `EffectKind` must never depend on them.
@@ -406,7 +406,7 @@ pub const EFFECT_KIND_SEPARATOR: char = ':';
 /// # Examples
 ///
 /// ```
-/// use zamani::frontend::ast::node::effects::effect_kind::EffectKind;
+/// use zamani_compiler::frontend::ast::node::effects::effect_kind::EffectKind;
 ///
 /// let kind = EffectKind::new("zamani", "io").unwrap();
 ///
@@ -446,6 +446,10 @@ impl EffectKind {
     ///
     /// This is a convenience constructor. It does not create a closed set of
     /// Zamani effect kinds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectKindError`] when a structural invariant does not hold.
     pub fn zamani(name: impl Into<String>) -> Result<Self, EffectKindError> {
         Self::new(ZAMANI_EFFECT_NAMESPACE, name)
     }
@@ -454,6 +458,10 @@ impl EffectKind {
     ///
     /// This does not make quantum semantics part of the native AST core.
     /// Quantum-specific meaning remains downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectKindError`] when a structural invariant does not hold.
     pub fn quantum(name: impl Into<String>) -> Result<Self, EffectKindError> {
         Self::new(QUANTUM_EFFECT_NAMESPACE, name)
     }
@@ -467,6 +475,10 @@ impl EffectKind {
     /// ```
     ///
     /// The separator is structural and must occur exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectKindError`] in these cases: the qualified identifier contains more than one namespace separator; the namespace is empty; the local effect name is empty.
     pub fn parse(value: impl AsRef<str>) -> Result<Self, EffectKindError> {
         let value = value.as_ref();
 
@@ -623,8 +635,7 @@ impl fmt::Display for EffectKindError {
                 character,
             } => write!(
                 formatter,
-                "effect kind {} contains forbidden character {:?}",
-                component, character
+                "effect kind {component} contains forbidden character {character:?}"
             ),
 
             Self::MultipleSeparators => formatter
@@ -679,7 +690,10 @@ fn validate_component(component: &'static str, value: &str) -> Result<(), Effect
 ///
 /// It intentionally returns a `Result` because even a compiler-defined name
 /// must pass the same structural validation as an extension-defined name.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an [`EffectKindError`] when a structural invariant does not hold.
 pub fn zamani_effect_kind(name: impl Into<String>) -> Result<EffectKind, EffectKindError> {
     EffectKind::zamani(name)
 }
@@ -688,7 +702,10 @@ pub fn zamani_effect_kind(name: impl Into<String>) -> Result<EffectKind, EffectK
 ///
 /// This is an extension-namespace convenience function, not a declaration
 /// that the native AST owns quantum semantics.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns an [`EffectKindError`] when a structural invariant does not hold.
 pub fn quantum_effect_kind(name: impl Into<String>) -> Result<EffectKind, EffectKindError> {
     EffectKind::quantum(name)
 }

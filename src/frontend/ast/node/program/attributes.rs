@@ -522,6 +522,10 @@ impl Attribute {
     /// Creates a new attribute with optional structured arguments.
     ///
     /// No semantic validation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when a structural invariant does not hold.
     pub fn with_arguments(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -545,6 +549,10 @@ impl Attribute {
     /// Creates an attribute using a structured argument map.
     ///
     /// This is a convenience constructor for the common named-argument form.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when a structural invariant does not hold.
     pub fn with_named_arguments(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -576,7 +584,7 @@ impl Attribute {
     /// Returns the optional argument payload.
     #[inline]
     #[must_use]
-    pub fn arguments(&self) -> Option<&AttributeArguments> {
+    pub const fn arguments(&self) -> Option<&AttributeArguments> {
         self.arguments.as_ref()
     }
 
@@ -584,14 +592,14 @@ impl Attribute {
     ///
     /// Semantic interpretation must not be performed through this API.
     #[inline]
-    pub fn arguments_mut(&mut self) -> Option<&mut AttributeArguments> {
+    pub const fn arguments_mut(&mut self) -> Option<&mut AttributeArguments> {
         self.arguments.as_mut()
     }
 
     /// Returns the source span of the complete attribute.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         &self.span
     }
 
@@ -642,7 +650,7 @@ impl Attribute {
     /// Returns whether the attribute has arguments.
     #[inline]
     #[must_use]
-    pub fn has_arguments(&self) -> bool {
+    pub const fn has_arguments(&self) -> bool {
         self.arguments.is_some()
     }
 
@@ -652,16 +660,17 @@ impl Attribute {
     #[inline]
     #[must_use]
     pub fn argument_count(&self) -> usize {
-        self.arguments
-            .as_ref()
-            .map(AttributeArguments::len)
-            .unwrap_or(0)
+        self.arguments.as_ref().map_or(0, AttributeArguments::len)
     }
 
     /// Validates the local structural invariants of this attribute.
     ///
     /// This method deliberately does not determine whether the attribute is
     /// legal on a particular AST node.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AttributeError> {
         validate_identifier_component("namespace", &self.namespace)?;
         validate_identifier_component("name", &self.name)?;
@@ -696,14 +705,14 @@ impl AttributeArguments {
     /// Creates positional arguments.
     #[inline]
     #[must_use]
-    pub fn positional(values: Vec<AttributeValue>) -> Self {
+    pub const fn positional(values: Vec<AttributeValue>) -> Self {
         Self::Positional(values)
     }
 
     /// Creates named arguments.
     #[inline]
     #[must_use]
-    pub fn named(values: BTreeMap<String, AttributeValue>) -> Self {
+    pub const fn named(values: BTreeMap<String, AttributeValue>) -> Self {
         Self::Named(values)
     }
 
@@ -737,7 +746,7 @@ impl AttributeArguments {
     /// Returns named values when applicable.
     #[inline]
     #[must_use]
-    pub fn as_named(&self) -> Option<&BTreeMap<String, AttributeValue>> {
+    pub const fn as_named(&self) -> Option<&BTreeMap<String, AttributeValue>> {
         match self {
             Self::Positional(_) => None,
             Self::Named(values) => Some(values),
@@ -755,6 +764,10 @@ impl AttributeArguments {
     }
 
     /// Validates argument structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AttributeError> {
         match self {
             Self::Positional(values) => {
@@ -805,10 +818,10 @@ pub enum AttributeValue {
     Path(Vec<String>),
 
     /// Ordered sequence.
-    List(Vec<AttributeValue>),
+    List(Vec<Self>),
 
     /// Deterministically ordered object/map.
-    Map(BTreeMap<String, AttributeValue>),
+    Map(BTreeMap<String, Self>),
 }
 
 impl AttributeValue {
@@ -829,21 +842,21 @@ impl AttributeValue {
     /// Creates a path value.
     #[inline]
     #[must_use]
-    pub fn path(values: Vec<String>) -> Self {
+    pub const fn path(values: Vec<String>) -> Self {
         Self::Path(values)
     }
 
     /// Creates a list value.
     #[inline]
     #[must_use]
-    pub fn list(values: Vec<Self>) -> Self {
+    pub const fn list(values: Vec<Self>) -> Self {
         Self::List(values)
     }
 
     /// Creates a map value.
     #[inline]
     #[must_use]
-    pub fn map(values: BTreeMap<String, Self>) -> Self {
+    pub const fn map(values: BTreeMap<String, Self>) -> Self {
         Self::Map(values)
     }
 
@@ -870,7 +883,7 @@ impl AttributeValue {
     /// Returns the signed integer value, if applicable.
     #[inline]
     #[must_use]
-    pub fn as_integer(&self) -> Option<i64> {
+    pub const fn as_integer(&self) -> Option<i64> {
         match self {
             Self::Integer(value) => Some(*value),
             _ => None,
@@ -880,7 +893,7 @@ impl AttributeValue {
     /// Returns the unsigned integer value, if applicable.
     #[inline]
     #[must_use]
-    pub fn as_unsigned(&self) -> Option<u64> {
+    pub const fn as_unsigned(&self) -> Option<u64> {
         match self {
             Self::Unsigned(value) => Some(*value),
             _ => None,
@@ -890,7 +903,7 @@ impl AttributeValue {
     /// Returns the boolean value, if applicable.
     #[inline]
     #[must_use]
-    pub fn as_boolean(&self) -> Option<bool> {
+    pub const fn as_boolean(&self) -> Option<bool> {
         match self {
             Self::Boolean(value) => Some(*value),
             _ => None,
@@ -910,7 +923,7 @@ impl AttributeValue {
     /// Returns the map value, if applicable.
     #[inline]
     #[must_use]
-    pub fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(values) => Some(values),
             _ => None,
@@ -918,6 +931,10 @@ impl AttributeValue {
     }
 
     /// Validates structural invariants recursively.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: a path contains no segments.
     pub fn validate(&self) -> Result<(), AttributeError> {
         match self {
             Self::Null
@@ -987,21 +1004,21 @@ impl AttributeSet {
     /// The sequence is preserved exactly.
     #[inline]
     #[must_use]
-    pub fn from_vec(attributes: Vec<Attribute>) -> Self {
+    pub const fn from_vec(attributes: Vec<Attribute>) -> Self {
         Self { attributes }
     }
 
     /// Returns the number of attributes.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.attributes.len()
     }
 
     /// Returns whether there are no attributes.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.attributes.is_empty()
     }
 
@@ -1109,6 +1126,10 @@ impl AttributeSet {
     /// Validates all contained attributes.
     ///
     /// This performs only local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AttributeError> {
         for attribute in &self.attributes {
             attribute.validate()?;

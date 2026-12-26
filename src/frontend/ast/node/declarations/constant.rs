@@ -640,6 +640,10 @@ impl Constant {
     ///
     /// The source span and node identity remain explicit inputs so the
     /// constructor never silently manufactures source information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -675,6 +679,10 @@ impl Constant {
     ///
     /// This performs only the local non-empty-name invariant. Lexical
     /// identifier validity remains the parser's responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a constant must have a non-empty source name.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ConstantError> {
         let name = name.into();
 
@@ -689,20 +697,20 @@ impl Constant {
     /// Returns the optional explicit type-expression node.
     #[inline]
     #[must_use]
-    pub fn type_annotation(&self) -> Option<NodeId> {
+    pub const fn type_annotation(&self) -> Option<NodeId> {
         self.type_annotation
     }
 
     /// Sets or replaces the explicit type-expression node.
     #[inline]
-    pub fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
+    pub const fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
         self.type_annotation = type_annotation;
     }
 
     /// Returns the initializer expression node.
     #[inline]
     #[must_use]
-    pub fn initializer(&self) -> NodeId {
+    pub const fn initializer(&self) -> NodeId {
         self.initializer
     }
 
@@ -710,20 +718,20 @@ impl Constant {
     ///
     /// This method does not evaluate or semantically validate the expression.
     #[inline]
-    pub fn set_initializer(&mut self, initializer: NodeId) {
+    pub const fn set_initializer(&mut self, initializer: NodeId) {
         self.initializer = initializer;
     }
 
     /// Returns the optional visibility node.
     #[inline]
     #[must_use]
-    pub fn visibility(&self) -> Option<NodeId> {
+    pub const fn visibility(&self) -> Option<NodeId> {
         self.visibility
     }
 
     /// Sets or clears the source-level visibility node.
     #[inline]
-    pub fn set_visibility(&mut self, visibility: Option<NodeId>) {
+    pub const fn set_visibility(&mut self, visibility: Option<NodeId>) {
         self.visibility = visibility;
     }
 
@@ -882,9 +890,9 @@ impl Constant {
     #[inline]
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.type_annotation.is_some() as usize
+        usize::from(self.type_annotation.is_some())
             + 1
-            + self.visibility.is_some() as usize
+            + usize::from(self.visibility.is_some())
             + self.generics.len()
             + self.modifiers.len()
             + self.attributes.len()
@@ -899,6 +907,10 @@ impl Constant {
     /// the complete AST graph/store is outside this type's ownership.
     ///
     /// Cross-node validation must be performed by the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a constant must have a non-empty source name; the supplied node kind was not the native constant kind.
     pub fn validate_structure(&self) -> Result<(), ConstantError> {
         if self.name.is_empty() {
             return Err(ConstantError::EmptyName);
@@ -915,7 +927,7 @@ impl Constant {
     /// Returns `true` when this declaration has an explicit type annotation.
     #[inline]
     #[must_use]
-    pub fn has_explicit_type(&self) -> bool {
+    pub const fn has_explicit_type(&self) -> bool {
         self.type_annotation.is_some()
     }
 
@@ -923,7 +935,7 @@ impl Constant {
     /// information attached.
     #[inline]
     #[must_use]
-    pub fn has_visibility(&self) -> bool {
+    pub const fn has_visibility(&self) -> bool {
         self.visibility.is_some()
     }
 

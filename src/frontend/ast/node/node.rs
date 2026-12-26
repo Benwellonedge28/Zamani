@@ -315,6 +315,18 @@ impl Node {
         std::mem::replace(&mut self.metadata, metadata)
     }
 
+    /// Replaces the metadata, dropping the old value.
+    #[inline]
+    pub fn set_metadata(&mut self, metadata: NodeMetadata) {
+        self.metadata = metadata;
+    }
+
+    /// Takes the metadata out, leaving empty metadata of the current schema.
+    #[inline]
+    pub fn take_metadata(&mut self) -> NodeMetadata {
+        core::mem::take(&mut self.metadata)
+    }
+
     /// Returns whether this node has a particular node kind.
     #[inline]
     #[must_use]
@@ -365,6 +377,12 @@ impl Node {
     #[inline]
     pub const fn set_span(&mut self, span: Span) {
         self.span = span;
+    }
+
+    /// Returns mutable access to the source span.
+    #[inline]
+    pub const fn span_mut(&mut self) -> &mut Span {
+        &mut self.span
     }
 
     /// Returns the previous node kind while replacing it with `kind`.

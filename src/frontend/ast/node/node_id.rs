@@ -126,12 +126,11 @@
 //!
 //! # Serialization
 //!
-//! `NodeId` deliberately uses a primitive integer representation so that it
-//! can be serialized by the enclosing AST serialization layer without
-//! requiring this module to depend on a particular serialization framework.
+//! `NodeId` serializes through serde as a plain `u64`, and deserializing
+//! rejects zero, so a deserialized ID always satisfies the non-zero rule.
 //!
 //! The AST serialization layer is responsible for recording its schema
-//! version and validating serialized IDs.
+//! version.
 //!
 //! # Rust compatibility
 //!
@@ -139,7 +138,6 @@
 //!
 //! This file uses only stable standard-library facilities and contains no
 //! `unsafe` code.
-//! ```
 
 use core::fmt;
 use core::num::NonZeroU64;

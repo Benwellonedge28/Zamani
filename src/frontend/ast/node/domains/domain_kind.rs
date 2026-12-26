@@ -375,6 +375,10 @@ pub const DOMAIN_KIND_AST_NAME: &str = super::domain::DOMAIN_KIND_NAME;
 /// explicit to callers and documentation tools.
 ///
 /// It delegates completely to the canonical `Domain::new`.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn new(
     namespace: impl Into<String>,
@@ -389,6 +393,10 @@ pub fn new(
 ///
 /// This prevents parser and semantic components from acquiring independent
 /// textual identity rules.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn parse(value: &str) -> Result<DomainKind, DomainKindError> {
     parse_domain_identity(value)
@@ -398,6 +406,10 @@ pub fn parse(value: &str) -> Result<DomainKind, DomainKindError> {
 /// implementation.
 ///
 /// This performs structural validation only.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate(kind: &DomainKind) -> Result<(), DomainKindError> {
     kind.validate()

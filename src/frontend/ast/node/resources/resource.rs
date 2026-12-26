@@ -352,6 +352,10 @@ impl ResourceName {
     /// Creates a resource name.
     ///
     /// Empty or whitespace-only names are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource name is empty.
     pub fn new(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -376,7 +380,7 @@ impl ResourceName {
 
     /// Returns the number of bytes in the source name.
     #[must_use]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.0.len()
     }
 }
@@ -398,18 +402,14 @@ impl fmt::Display for ResourceName {
 /// It does not imply physical allocation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum ResourceMode {
     /// Declares a resource.
+    #[default]
     Declaration,
 
     /// References an already declared resource.
     Reference,
-}
-
-impl Default for ResourceMode {
-    fn default() -> Self {
-        Self::Declaration
-    }
 }
 
 impl fmt::Display for ResourceMode {
@@ -448,19 +448,14 @@ impl fmt::Display for ResourceMode {
 /// ```
 ///
 /// must not be turned into a machine-specific value while parsing.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ResourceCardinality {
     /// No explicit cardinality was supplied.
+    #[default]
     Unspecified,
 
     /// Cardinality is represented by another AST expression.
     Expression(NodeId),
-}
-
-impl Default for ResourceCardinality {
-    fn default() -> Self {
-        Self::Unspecified
-    }
 }
 
 impl ResourceCardinality {
@@ -500,9 +495,10 @@ impl ResourceCardinality {
 ///
 /// This is intentionally represented using AST identities rather than
 /// filesystem, hardware, device, or physical-location identifiers.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ResourceScope {
     /// Resource has the surrounding source scope.
+    #[default]
     Implicit,
 
     /// Resource is scoped to a source-level AST declaration/module.
@@ -513,12 +509,6 @@ pub enum ResourceScope {
 
     /// Extensible source-level named scope.
     Named(String),
-}
-
-impl Default for ResourceScope {
-    fn default() -> Self {
-        Self::Implicit
-    }
 }
 
 impl ResourceScope {
@@ -541,6 +531,10 @@ impl ResourceScope {
     }
 
     /// Creates a named semantic scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource scope name is empty.
     pub fn named(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -568,7 +562,7 @@ impl ResourceScope {
 
     /// Returns a named scope when applicable.
     #[must_use]
-    pub fn named_value(&self) -> Option<&str> {
+    pub const fn named_value(&self) -> Option<&str> {
         match self {
             Self::Named(value) => Some(value.as_str()),
             _ => None,
@@ -586,19 +580,14 @@ impl ResourceScope {
 ///
 /// This prevents the resource node from depending on the semantic type system
 /// and allows generic resource types to evolve independently.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ResourceType {
     /// No explicit resource type was supplied.
+    #[default]
     Unspecified,
 
     /// Resource type is represented by another AST node.
     Node(NodeId),
-}
-
-impl Default for ResourceType {
-    fn default() -> Self {
-        Self::Unspecified
-    }
 }
 
 impl ResourceType {
@@ -654,7 +643,7 @@ impl ResourceAttributes {
 
     /// Creates attributes from an existing ordered vector.
     #[must_use]
-    pub fn from_vec(attributes: Vec<NodeId>) -> Self {
+    pub const fn from_vec(attributes: Vec<NodeId>) -> Self {
         Self { attributes }
     }
 
@@ -671,13 +660,13 @@ impl ResourceAttributes {
 
     /// Returns the number of attributes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.attributes.len()
     }
 
     /// Returns whether no attributes exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.attributes.is_empty()
     }
 
@@ -697,6 +686,10 @@ impl ResourceAttributes {
 ///
 /// It does not allocate or identify physical resources.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "`resource_type` reads better than a bare `type_`"
+)]
 pub struct Resource {
     /// Common source-level node identity and metadata.
     node: Node,
@@ -732,6 +725,14 @@ impl Resource {
     /// - the resource name must already be valid.
     ///
     /// Cross-node semantic checks remain downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when a structural invariant does not hold.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the node"
+    )]
     pub fn new(
         id: NodeId,
         span: Span,
@@ -763,6 +764,10 @@ impl Resource {
     }
 
     /// Creates a resource declaration with no optional components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when a structural invariant does not hold.
     pub fn declaration(id: NodeId, span: Span, name: ResourceName) -> Result<Self, ResourceError> {
         Self::new(
             id,
@@ -779,6 +784,10 @@ impl Resource {
     }
 
     /// Creates a resource reference with no optional components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when a structural invariant does not hold.
     pub fn reference(id: NodeId, span: Span, name: ResourceName) -> Result<Self, ResourceError> {
         Self::new(
             id,
@@ -796,7 +805,7 @@ impl Resource {
 
     /// Returns the local AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -820,7 +829,7 @@ impl Resource {
 
     /// Returns the source-level resource name.
     #[must_use]
-    pub fn name(&self) -> &ResourceName {
+    pub const fn name(&self) -> &ResourceName {
         &self.name
     }
 
@@ -868,7 +877,7 @@ impl Resource {
 
     /// Returns mutable access to the attributes.
     #[must_use]
-    pub fn attributes_mut(&mut self) -> &mut ResourceAttributes {
+    pub const fn attributes_mut(&mut self) -> &mut ResourceAttributes {
         &mut self.attributes
     }
 
@@ -876,17 +885,17 @@ impl Resource {
     ///
     /// The caller remains responsible for ensuring that the referenced node
     /// belongs to the same AST graph.
-    pub fn set_initializer(&mut self, initializer: Option<NodeId>) {
+    pub const fn set_initializer(&mut self, initializer: Option<NodeId>) {
         self.initializer = initializer;
     }
 
     /// Replaces the resource type.
-    pub fn set_resource_type(&mut self, resource_type: ResourceType) {
+    pub const fn set_resource_type(&mut self, resource_type: ResourceType) {
         self.resource_type = resource_type;
     }
 
     /// Replaces the cardinality.
-    pub fn set_cardinality(&mut self, cardinality: ResourceCardinality) {
+    pub const fn set_cardinality(&mut self, cardinality: ResourceCardinality) {
         self.cardinality = cardinality;
     }
 
@@ -898,6 +907,10 @@ impl Resource {
     /// Performs local structural validation.
     ///
     /// This method does not resolve names or types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource node contains an unexpected node kind; resource name is empty; resource scope name is empty.
     pub fn validate_local(&self) -> Result<(), ResourceError> {
         if !self.node.is_kind(&resource_node_kind()) {
             return Err(ResourceError::InvalidNodeKind);
@@ -923,6 +936,10 @@ impl Resource {
     /// A child may not reference this resource node itself.
     ///
     /// Cross-node graph validity belongs to the AST graph validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource node directly references itself.
     pub fn validate_child_ids(&self) -> Result<(), ResourceError> {
         let resource_id = self.id();
 
@@ -1006,6 +1023,10 @@ impl Resource {
     /// Duplicate references are rejected only when they occur in the
     /// resource's child-reference sequence. This is a structural sanity check,
     /// not a semantic rule about source reuse elsewhere in the AST.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: a child reference occurs more than once in the local child sequence.
     pub fn validate_child_uniqueness(&self) -> Result<(), ResourceError> {
         let children = self.child_ids();
 
@@ -1022,6 +1043,10 @@ impl Resource {
 
     /// Performs all validation that can be completed without the global AST
     /// graph or semantic environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), ResourceError> {
         self.validate_local()?;
         self.validate_child_uniqueness()?;
@@ -1037,7 +1062,7 @@ impl Resource {
             id: self.id(),
             mode: self.mode,
             name: self.name.clone(),
-            span: self.span_owned(),
+            span: self.node.span_owned(),
         }
     }
 }
@@ -1115,6 +1140,10 @@ impl ResourceValidationPolicy {
     }
 
     /// Validates a resource under this policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource name exceeds an explicitly configured compiler-policy limit; attribute count exceeds an explicitly configured compiler-policy limit.
     pub fn validate(&self, resource: &Resource) -> Result<(), ResourceError> {
         resource.validate()?;
 
@@ -1237,7 +1266,7 @@ mod tests {
     }
 
     fn test_node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        NodeId::new(value).expect("test node IDs are non-zero")
     }
 
     #[test]
@@ -1501,7 +1530,7 @@ mod tests {
 
         let serialized = serde_json::to_string(&resource).expect("resource should serialize");
 
-        assert!(serialized.contains("q"));
+        assert!(serialized.contains('q'));
         assert!(!serialized.contains("IBM"));
         assert!(!serialized.contains("IonQ"));
         assert!(!serialized.contains("QIR"));

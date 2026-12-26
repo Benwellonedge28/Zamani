@@ -237,7 +237,7 @@
 //! - `crate::quantum::error_correction`;
 //! - runtime modules;
 //! - backend providers;
-//! - OpenQASM implementations;
+//! - `OpenQASM` implementations;
 //! - QIR implementations;
 //! - LLVM;
 //! - MLIR;
@@ -647,6 +647,10 @@ pub mod item;
 pub mod module;
 
 /// Source-level complete program root.
+#[allow(
+    clippy::module_inception,
+    reason = "`program::program` holds the `Program` root type"
+)]
 pub mod program;
 
 // -----------------------------------------------------------------------------

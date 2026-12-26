@@ -296,7 +296,8 @@ impl Domain {
     /// that already performed the required validation can use it.
     ///
     /// The public [`Domain::new`] constructor is the preferred API.
-    pub(crate) fn from_validated_parts(namespace: String, name: String) -> Self {
+    #[allow(dead_code, reason = "kept for parser code that validates names itself")]
+    pub(crate) const fn from_validated_parts(namespace: String, name: String) -> Self {
         Self { namespace, name }
     }
 
@@ -357,6 +358,10 @@ impl Domain {
     /// - is quantum;
     /// - is available on a target;
     /// - has sufficient hardware resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), DomainError> {
         validate_component(&self.namespace, DomainComponent::Namespace)?;
         validate_component(&self.name, DomainComponent::Name)?;
@@ -455,7 +460,7 @@ fn validate_component(value: &str, component: DomainComponent) -> Result<(), Dom
         };
     }
 
-    if let Some(character) = value.chars().find(char::is_control) {
+    if let Some(character) = value.chars().find(|character| character.is_control()) {
         return Err(DomainError::ControlCharacter {
             component,
             character,

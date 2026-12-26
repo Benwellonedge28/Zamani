@@ -450,6 +450,10 @@ impl Item {
     ///
     /// This is useful for parser paths where the source construct has no
     /// explicit AST metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ItemError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         kind: NodeKind,
@@ -462,35 +466,35 @@ impl Item {
     /// Returns the identity of this item entry.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the identity of the canonical concrete AST node.
     #[inline]
     #[must_use]
-    pub fn target(&self) -> NodeId {
+    pub const fn target(&self) -> NodeId {
         self.target
     }
 
     /// Returns the source-level kind of this item.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span of this item.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -503,7 +507,7 @@ impl Item {
     /// - item kind;
     /// - source span.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -513,7 +517,7 @@ impl Item {
     /// generic AST infrastructure.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -524,7 +528,7 @@ impl Item {
     ///
     /// Semantic state must never be inserted through this API.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -541,7 +545,7 @@ impl Item {
     /// This is based solely on `NodeKind`.
     #[inline]
     #[must_use]
-    pub fn is_core(&self) -> bool {
+    pub const fn is_core(&self) -> bool {
         self.kind().is_core()
     }
 
@@ -549,7 +553,7 @@ impl Item {
     /// construct.
     #[inline]
     #[must_use]
-    pub fn is_extension(&self) -> bool {
+    pub const fn is_extension(&self) -> bool {
         self.kind().is_extension()
     }
 
@@ -585,7 +589,7 @@ impl Item {
     /// Returns whether the item is a module item.
     #[inline]
     #[must_use]
-    pub fn is_module(&self) -> bool {
+    pub const fn is_module(&self) -> bool {
         matches!(self.kind().as_core(), Some(CoreNodeKind::Module))
     }
 
@@ -595,7 +599,7 @@ impl Item {
     /// maintaining a second declaration enum.
     #[inline]
     #[must_use]
-    pub fn is_declaration(&self) -> bool {
+    pub const fn is_declaration(&self) -> bool {
         matches!(
             self.kind().as_core(),
             Some(
@@ -619,7 +623,7 @@ impl Item {
     /// Returns whether the item is an import/use construct.
     #[inline]
     #[must_use]
-    pub fn is_import_like(&self) -> bool {
+    pub const fn is_import_like(&self) -> bool {
         matches!(
             self.kind().as_core(),
             Some(CoreNodeKind::Import | CoreNodeKind::Use)
@@ -629,7 +633,7 @@ impl Item {
     /// Returns whether the item is a source-level annotation/directive.
     #[inline]
     #[must_use]
-    pub fn is_annotation_like(&self) -> bool {
+    pub const fn is_annotation_like(&self) -> bool {
         matches!(
             self.kind().as_core(),
             Some(CoreNodeKind::Attribute | CoreNodeKind::Annotation | CoreNodeKind::Directive)
@@ -639,7 +643,7 @@ impl Item {
     /// Returns whether this item is a macro construct.
     #[inline]
     #[must_use]
-    pub fn is_macro(&self) -> bool {
+    pub const fn is_macro(&self) -> bool {
         matches!(self.kind().as_core(), Some(CoreNodeKind::Macro))
     }
 
@@ -650,6 +654,10 @@ impl Item {
     /// graph.
     ///
     /// Store-wide validation belongs to the AST validation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ItemError`] in these cases: the item entry attempted to reference itself as its concrete AST node.
     pub fn validate(&self) -> Result<(), ItemError> {
         if self.id() == self.target {
             return Err(ItemError::SelfReference {
@@ -700,7 +708,7 @@ impl Item {
             id: self.id(),
             target: self.target,
             kind: self.kind().clone(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 }
@@ -856,9 +864,9 @@ mod tests {
         assert!(matches!(
             result,
             Err(ItemError::SelfReference {
-                id,
+                id: found,
                 target
-            }) if id == id(1) && target == id(1)
+            }) if found == id(1) && target == id(1)
         ));
     }
 
@@ -1010,9 +1018,9 @@ mod tests {
         assert!(matches!(
             result,
             Err(ItemError::SelfReference {
-                id,
+                id: found,
                 target
-            }) if id == id(600) && target == id(600)
+            }) if found == id(600) && target == id(600)
         ));
 
         assert_eq!(item.target(), id(1600));

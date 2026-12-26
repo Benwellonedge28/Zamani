@@ -430,7 +430,7 @@ impl Module {
     /// The supplied `node` must have `CoreNodeKind::Module` as its kind.
     /// Call [`Module::try_new`] when construction-time validation is required.
     #[must_use]
-    pub fn new(node: Node, name: Option<String>, items: Vec<NodeId>) -> Self {
+    pub const fn new(node: Node, name: Option<String>, items: Vec<NodeId>) -> Self {
         Self { node, name, items }
     }
 
@@ -463,11 +463,19 @@ impl Module {
     /// This is useful for parser recovery and incremental construction.
     ///
     /// The caller must still provide a node whose kind is `Module`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn empty(node: Node) -> Result<Self, ModuleError> {
         Self::try_new(node, None, Vec::new())
     }
 
     /// Creates an empty named module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn named(
         id: NodeId,
         span: Span,
@@ -482,7 +490,7 @@ impl Module {
     /// Returns the underlying common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -491,41 +499,41 @@ impl Module {
     /// Mutation is restricted to the common node API, primarily metadata and
     /// controlled source transformations.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity of the module.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the module node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span of the module.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns module metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable module metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -544,21 +552,21 @@ impl Module {
     ///
     /// Semantic analysis must not use the AST as a mutable symbol table.
     #[inline]
-    pub fn name_mut(&mut self) -> &mut Option<String> {
+    pub const fn name_mut(&mut self) -> &mut Option<String> {
         &mut self.name
     }
 
     /// Replaces the source-level module name.
     ///
     /// Returns the previous name.
-    pub fn replace_name(&mut self, name: Option<String>) -> Option<String> {
+    pub const fn replace_name(&mut self, name: Option<String>) -> Option<String> {
         std::mem::replace(&mut self.name, name)
     }
 
     /// Returns whether this module has a source-level name.
     #[inline]
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         self.name.is_some()
     }
 
@@ -578,21 +586,21 @@ impl Module {
     /// [`Module::push_item`], [`Module::insert_item`], [`Module::remove_item`],
     /// and [`Module::clear_items`] when possible.
     #[inline]
-    pub fn items_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn items_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.items
     }
 
     /// Returns the number of direct child nodes.
     #[inline]
     #[must_use]
-    pub fn item_count(&self) -> usize {
+    pub const fn item_count(&self) -> usize {
         self.items.len()
     }
 
     /// Returns whether the module contains no direct children.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
@@ -632,6 +640,10 @@ impl Module {
     ///
     /// This method does not verify that the ID resolves to a particular node
     /// because resolution requires the enclosing AST store.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn push_item(&mut self, item: NodeId) -> Result<(), ModuleError> {
         self.validate_child_id(item)?;
 
@@ -644,6 +656,10 @@ impl Module {
     ///
     /// The operation is transactional: if any child would violate a local
     /// invariant, no children are added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn extend_items<I>(&mut self, items: I) -> Result<(), ModuleError>
     where
         I: IntoIterator<Item = NodeId>,
@@ -660,6 +676,10 @@ impl Module {
     /// Inserts a child at `index`.
     ///
     /// Existing children at or after the index are shifted to preserve order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an insertion/removal index is outside the valid sequence.
     pub fn insert_item(&mut self, index: usize, item: NodeId) -> Result<(), ModuleError> {
         if index > self.items.len() {
             return Err(ModuleError::IndexOutOfBounds {
@@ -676,6 +696,10 @@ impl Module {
     }
 
     /// Removes and returns the child at `index`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an insertion/removal index is outside the valid sequence.
     pub fn remove_item(&mut self, index: usize) -> Result<NodeId, ModuleError> {
         if index >= self.items.len() {
             return Err(ModuleError::IndexOutOfBounds {
@@ -696,6 +720,10 @@ impl Module {
     /// Replaces all direct children.
     ///
     /// The operation is transactional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn replace_items(&mut self, items: Vec<NodeId>) -> Result<Vec<NodeId>, ModuleError> {
         self.validate_additions(&items)?;
 
@@ -721,6 +749,10 @@ impl Module {
     ///
     /// This intentionally does not verify that child IDs resolve to actual
     /// nodes. That is the responsibility of the AST graph/store validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the supplied common node does not have the `Module` node kind; a module cannot directly contain itself; the same child node was added more than once.
     pub fn validate_local(&self) -> Result<(), ModuleError> {
         match self.node.kind().as_core() {
             Some(CoreNodeKind::Module) => {}
@@ -765,7 +797,7 @@ impl Module {
         ModuleDiagnosticSummary {
             id: self.id(),
             name: self.name.clone(),
-            span: self.span().clone(),
+            span: *self.span(),
             item_count: self.items.len(),
         }
     }

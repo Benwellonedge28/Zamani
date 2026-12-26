@@ -447,6 +447,10 @@ impl InterfaceDeclaration {
     /// The caller must provide the node identity and source span explicitly.
     /// This prevents the declaration from silently manufacturing source
     /// information or identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceDeclarationError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -469,7 +473,7 @@ impl InterfaceDeclaration {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -480,35 +484,35 @@ impl InterfaceDeclaration {
     /// Semantic analysis should not use this method to inject resolved
     /// semantic state into the source AST.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span of the complete interface declaration.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level node metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -517,7 +521,7 @@ impl InterfaceDeclaration {
     /// Metadata must remain source/tooling metadata and must not become an
     /// implicit semantic or backend side channel.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -559,28 +563,31 @@ impl InterfaceDeclaration {
     ///
     /// Structural validation should be run after mutation.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
     /// Replaces the generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_generic_parameters(
+        &mut self,
+        generic_parameters: Vec<NodeId>,
+    ) -> Vec<NodeId> {
         core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether this interface declares generic parameters.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
@@ -595,28 +602,28 @@ impl InterfaceDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn extends_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn extends_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.extends
     }
 
     /// Replaces the `extends` references.
     ///
     /// Returns the previous collection.
-    pub fn replace_extends(&mut self, extends: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_extends(&mut self, extends: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.extends, extends)
     }
 
     /// Returns the number of extended-type references.
     #[inline]
     #[must_use]
-    pub fn extends_count(&self) -> usize {
+    pub const fn extends_count(&self) -> usize {
         self.extends.len()
     }
 
     /// Returns whether the interface has an `extends` clause.
     #[inline]
     #[must_use]
-    pub fn has_extends(&self) -> bool {
+    pub const fn has_extends(&self) -> bool {
         !self.extends.is_empty()
     }
 
@@ -631,28 +638,28 @@ impl InterfaceDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn members_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn members_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.members
     }
 
     /// Replaces interface-member references.
     ///
     /// Returns the previous collection.
-    pub fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.members, members)
     }
 
     /// Returns the number of interface members.
     #[inline]
     #[must_use]
-    pub fn member_count(&self) -> usize {
+    pub const fn member_count(&self) -> usize {
         self.members.len()
     }
 
     /// Returns whether this interface has no members.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -663,7 +670,7 @@ impl InterfaceDeclaration {
     /// is legal.
     #[inline]
     #[must_use]
-    pub fn has_relationships(&self) -> bool {
+    pub const fn has_relationships(&self) -> bool {
         !self.extends.is_empty()
     }
 
@@ -685,6 +692,10 @@ impl InterfaceDeclaration {
     /// AST graph.
     ///
     /// Cross-node validation is deliberately excluded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceDeclarationError`] in these cases: the embedded canonical node has the wrong node kind.
     pub fn validate_local(&self) -> Result<(), InterfaceDeclarationError> {
         validate_name(&self.name)?;
 
@@ -739,6 +750,7 @@ impl InterfaceDeclaration {
     ///
     /// The returned vector contains IDs only; ownership of referenced AST
     /// nodes remains with the enclosing AST graph/store.
+    #[must_use]
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let capacity = self
             .generic_parameters
@@ -759,7 +771,7 @@ impl InterfaceDeclaration {
     /// This is a structural count, not a language or hardware limit.
     #[inline]
     #[must_use]
-    pub fn reference_count(&self) -> usize {
+    pub const fn reference_count(&self) -> usize {
         self.generic_parameters
             .len()
             .saturating_add(self.extends.len())
@@ -846,7 +858,7 @@ impl std::error::Error for InterfaceDeclarationError {}
 /// Lexical identifier legality belongs to the lexer/parser and language
 /// grammar. Unicode identifier policy, reserved words, normalization, and
 /// namespace resolution must not be duplicated here.
-fn validate_name(name: &str) -> Result<(), InterfaceDeclarationError> {
+const fn validate_name(name: &str) -> Result<(), InterfaceDeclarationError> {
     if name.is_empty() {
         return Err(InterfaceDeclarationError::EmptyName);
     }
@@ -1033,7 +1045,7 @@ mod tests {
 
         assert_eq!(
             declaration.to_string(),
-            "interface Example \
+            "interface Example\
              <1 generic parameter(s)> \
              extends 2 \
              { 2 member(s) }"

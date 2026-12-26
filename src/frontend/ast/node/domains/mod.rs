@@ -354,7 +354,7 @@
 //!
 //! ## Relationship to external languages
 //!
-//! External languages and formats such as OpenQASM must have their own frontend
+//! External languages and formats such as `OpenQASM` must have their own frontend
 //! representation.
 //!
 //! They must not redefine this native domain module.
@@ -377,7 +377,7 @@
 //! ZUIR
 //! ```
 //!
-//! In particular, OpenQASM concepts must not be imported as the native Zamani
+//! In particular, `OpenQASM` concepts must not be imported as the native Zamani
 //! domain representation.
 //!
 //! ## Extensibility
@@ -727,13 +727,13 @@
 //!
 //! This is intentional:
 //!
-//! ```rust
+//! ```text
 //! pub use domain::Domain;
 //! ```
 //!
 //! is preferable to:
 //!
-//! ```rust
+//! ```text
 //! pub use domain::*;
 //! ```
 //!

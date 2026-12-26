@@ -313,6 +313,10 @@ impl AnnotationId {
     ///
     /// Namespace and name must both be non-empty and must not contain
     /// whitespace at their boundaries or control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationIdError`] when a structural invariant does not hold.
     pub fn new<N, S>(namespace: N, name: S) -> Result<Self, AnnotationIdError>
     where
         N: Into<String>,
@@ -325,6 +329,16 @@ impl AnnotationId {
         validate_identifier_component("name", &name)?;
 
         Ok(Self { namespace, name })
+    }
+
+    /// Checks both components again, for example after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationIdError`] when a component is invalid.
+    pub fn validate(&self) -> Result<(), AnnotationIdError> {
+        validate_identifier_component("namespace", &self.namespace)?;
+        validate_identifier_component("name", &self.name)
     }
 
     /// Returns the namespace.
@@ -405,7 +419,7 @@ pub enum AnnotationValue {
     Expression(NodeId),
 
     /// Ordered annotation value sequence.
-    List(Vec<AnnotationValue>),
+    List(Vec<Self>),
 
     /// Ordered annotation object.
     ///
@@ -453,7 +467,7 @@ impl AnnotationValue {
     /// This operation does not recursively traverse the value and therefore
     /// remains predictable for very large annotation values.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         match self {
             Self::Unit
             | Self::Bool(_)
@@ -478,6 +492,10 @@ pub struct AnnotationField {
 
 impl AnnotationField {
     /// Creates a validated annotation object field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationFieldError`] in these cases: the field name is structurally invalid.
     pub fn new<N>(name: N, value: AnnotationValue) -> Result<Self, AnnotationFieldError>
     where
         N: Into<String>,
@@ -499,13 +517,13 @@ impl AnnotationField {
     /// Returns the field value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AnnotationValue {
+    pub const fn value(&self) -> &AnnotationValue {
         &self.value
     }
 
     /// Returns mutable access to the field value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AnnotationValue {
+    pub const fn value_mut(&mut self) -> &mut AnnotationValue {
         &mut self.value
     }
 
@@ -573,7 +591,13 @@ pub struct Annotation {
 
 impl Annotation {
     /// Creates an annotation without arguments.
-    pub fn new(node_id: NodeId, span: Span, metadata: NodeMetadata, id: AnnotationId) -> Self {
+    #[must_use]
+    pub const fn new(
+        node_id: NodeId,
+        span: Span,
+        metadata: NodeMetadata,
+        id: AnnotationId,
+    ) -> Self {
         Self {
             node: Node::new(node_id, annotation_node_kind(), span, metadata),
             id,
@@ -585,7 +609,7 @@ impl Annotation {
 
     /// Creates an annotation with a value.
     #[must_use]
-    pub fn with_value(
+    pub const fn with_value(
         node_id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -603,7 +627,7 @@ impl Annotation {
 
     /// Creates a fully specified annotation.
     #[must_use]
-    pub fn with_arguments(
+    pub const fn with_arguments(
         node_id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -624,7 +648,7 @@ impl Annotation {
     /// Returns the annotation identity.
     #[inline]
     #[must_use]
-    pub fn annotation_id(&self) -> &AnnotationId {
+    pub const fn annotation_id(&self) -> &AnnotationId {
         &self.id
     }
 
@@ -651,13 +675,13 @@ impl Annotation {
     /// Returns the source-level value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AnnotationValue {
+    pub const fn value(&self) -> &AnnotationValue {
         &self.value
     }
 
     /// Returns mutable access to the source-level value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AnnotationValue {
+    pub const fn value_mut(&mut self) -> &mut AnnotationValue {
         &mut self.value
     }
 
@@ -676,21 +700,21 @@ impl Annotation {
 
     /// Returns mutable annotation arguments in source order.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.arguments
     }
 
     /// Returns the number of annotation arguments.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether this annotation has no argument references.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -715,7 +739,7 @@ impl Annotation {
     /// Replaces the complete argument list.
     ///
     /// Returns the previous list.
-    pub fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         std::mem::replace(&mut self.arguments, arguments)
     }
 
@@ -743,6 +767,10 @@ impl Annotation {
     ///
     /// This intentionally does not resolve child `NodeId`s. Cross-node
     /// validation belongs to the canonical AST validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationValidationError`] in these cases: annotation identity is invalid; the embedded node does not have the annotation node kind.
     pub fn validate(&self) -> Result<(), AnnotationValidationError> {
         self.id
             .validate()
@@ -883,14 +911,14 @@ impl Annotations {
     /// Returns the number of annotations.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether no annotations are present.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -944,6 +972,10 @@ impl Annotations {
     /// Validates every annotation's local invariants.
     ///
     /// Duplicate-policy checking deliberately remains outside this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationValidationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AnnotationValidationError> {
         for annotation in &self.entries {
             annotation.validate()?;
@@ -1007,15 +1039,17 @@ fn validate_identifier_component(
         return Err(AnnotationIdError::EmptyComponent { field });
     }
 
-    if value.trim() != value {
-        return Err(AnnotationIdError::Whitespace {
+    // Control characters are reported first: some (`\n`, `\t`) are also
+    // whitespace, and the more specific error is the useful one.
+    if value.chars().any(char::is_control) {
+        return Err(AnnotationIdError::ControlCharacter {
             field,
             value: value.to_owned(),
         });
     }
 
-    if value.chars().any(char::is_control) {
-        return Err(AnnotationIdError::ControlCharacter {
+    if value.trim() != value {
+        return Err(AnnotationIdError::Whitespace {
             field,
             value: value.to_owned(),
         });
@@ -1038,17 +1072,7 @@ fn validate_annotation_value(root: &AnnotationValue) -> Result<(), AnnotationVal
         match value {
             AnnotationValue::Unit | AnnotationValue::Bool(_) | AnnotationValue::Expression(_) => {}
 
-            AnnotationValue::Integer(value) => {
-                if value.is_empty() {
-                    return Err(AnnotationValidationError::EmptyNumericValue);
-                }
-
-                if value.chars().any(char::is_control) {
-                    return Err(AnnotationValidationError::ControlCharacterValue);
-                }
-            }
-
-            AnnotationValue::Real(value) => {
+            AnnotationValue::Integer(value) | AnnotationValue::Real(value) => {
                 if value.is_empty() {
                     return Err(AnnotationValidationError::EmptyNumericValue);
                 }

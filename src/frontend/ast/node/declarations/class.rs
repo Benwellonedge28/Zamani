@@ -417,6 +417,10 @@ impl ClassDeclaration {
     /// 7. parse class members;
     /// 8. allocate canonical IDs for referenced nodes;
     /// 9. construct this declaration.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the node"
+    )]
     pub fn new(
         id: NodeId,
         span: Span,
@@ -447,6 +451,14 @@ impl ClassDeclaration {
     ///
     /// The caller must still provide the canonical node identity and source
     /// span. Those values are never silently manufactured by this type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassDeclarationError`] when a structural invariant does not hold.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the node"
+    )]
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -473,7 +485,7 @@ impl ClassDeclaration {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -481,35 +493,35 @@ impl ClassDeclaration {
     ///
     /// This is intended for controlled AST transformation infrastructure.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -517,7 +529,7 @@ impl ClassDeclaration {
     ///
     /// Semantic information must not be placed into metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -558,28 +570,31 @@ impl ClassDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
     /// Replaces generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(&mut self, generic_parameters: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_generic_parameters(
+        &mut self,
+        generic_parameters: Vec<NodeId>,
+    ) -> Vec<NodeId> {
         core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether the class declares generic parameters.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
@@ -594,28 +609,28 @@ impl ClassDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn extends_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn extends_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.extends
     }
 
     /// Replaces `extends` references.
     ///
     /// Returns the previous collection.
-    pub fn replace_extends(&mut self, extends: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_extends(&mut self, extends: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.extends, extends)
     }
 
     /// Returns the number of `extends` references.
     #[inline]
     #[must_use]
-    pub fn extends_count(&self) -> usize {
+    pub const fn extends_count(&self) -> usize {
         self.extends.len()
     }
 
     /// Returns whether the class has an `extends` clause.
     #[inline]
     #[must_use]
-    pub fn has_extends(&self) -> bool {
+    pub const fn has_extends(&self) -> bool {
         !self.extends.is_empty()
     }
 
@@ -630,28 +645,28 @@ impl ClassDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn implements_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn implements_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.implements
     }
 
     /// Replaces `implements` references.
     ///
     /// Returns the previous collection.
-    pub fn replace_implements(&mut self, implements: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_implements(&mut self, implements: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.implements, implements)
     }
 
     /// Returns the number of implemented-type references.
     #[inline]
     #[must_use]
-    pub fn implements_count(&self) -> usize {
+    pub const fn implements_count(&self) -> usize {
         self.implements.len()
     }
 
     /// Returns whether the class has an `implements` clause.
     #[inline]
     #[must_use]
-    pub fn has_implements(&self) -> bool {
+    pub const fn has_implements(&self) -> bool {
         !self.implements.is_empty()
     }
 
@@ -666,28 +681,28 @@ impl ClassDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn permits_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn permits_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.permits
     }
 
     /// Replaces `permits` references.
     ///
     /// Returns the previous collection.
-    pub fn replace_permits(&mut self, permits: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_permits(&mut self, permits: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.permits, permits)
     }
 
     /// Returns the number of permitted-type references.
     #[inline]
     #[must_use]
-    pub fn permits_count(&self) -> usize {
+    pub const fn permits_count(&self) -> usize {
         self.permits.len()
     }
 
     /// Returns whether the class has a `permits` clause.
     #[inline]
     #[must_use]
-    pub fn has_permits(&self) -> bool {
+    pub const fn has_permits(&self) -> bool {
         !self.permits.is_empty()
     }
 
@@ -702,28 +717,28 @@ impl ClassDeclaration {
     ///
     /// Structural validation should be rerun after mutation.
     #[inline]
-    pub fn members_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn members_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.members
     }
 
     /// Replaces class-member references.
     ///
     /// Returns the previous collection.
-    pub fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.members, members)
     }
 
     /// Returns the number of class members.
     #[inline]
     #[must_use]
-    pub fn member_count(&self) -> usize {
+    pub const fn member_count(&self) -> usize {
         self.members.len()
     }
 
     /// Returns whether the class contains no members.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -733,7 +748,7 @@ impl ClassDeclaration {
     /// relationship is semantically valid.
     #[inline]
     #[must_use]
-    pub fn has_relationships(&self) -> bool {
+    pub const fn has_relationships(&self) -> bool {
         !self.extends.is_empty() || !self.implements.is_empty() || !self.permits.is_empty()
     }
 
@@ -755,6 +770,10 @@ impl ClassDeclaration {
     /// AST graph.
     ///
     /// Cross-node checks intentionally remain outside this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassDeclarationError`] in these cases: the embedded canonical node does not have `CoreNodeKind::Class`.
     pub fn validate_local(&self) -> Result<(), ClassDeclarationError> {
         validate_name(&self.name)?;
 
@@ -820,6 +839,7 @@ impl ClassDeclaration {
     ///
     /// The returned vector is a snapshot. It does not transfer ownership of
     /// the referenced AST nodes.
+    #[must_use]
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let mut result = Vec::with_capacity(
             self.generic_parameters
@@ -841,7 +861,7 @@ impl ClassDeclaration {
     /// This is a structural count, not a language or machine limit.
     #[inline]
     #[must_use]
-    pub fn reference_count(&self) -> usize {
+    pub const fn reference_count(&self) -> usize {
         self.generic_parameters
             .len()
             .saturating_add(self.extends.len())
@@ -935,7 +955,7 @@ impl std::error::Error for ClassDeclarationError {}
 /// Lexical identifier legality belongs to the lexer/parser and language
 /// grammar. This function intentionally performs only the invariant required
 /// for this declaration to exist as a named class node.
-fn validate_name(name: &str) -> Result<(), ClassDeclarationError> {
+const fn validate_name(name: &str) -> Result<(), ClassDeclarationError> {
     if name.is_empty() {
         return Err(ClassDeclarationError::EmptyName);
     }
@@ -1138,7 +1158,7 @@ mod tests {
 
         assert_eq!(
             declaration.to_string(),
-            "class Example \
+            "class Example\
              <1 generic parameter(s)> \
              extends 1 \
              implements 1 \
