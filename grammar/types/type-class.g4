@@ -820,9 +820,9 @@ typeClassReference
  */
 
 typeClassReferenceArguments
-    : LESS_THAN
+    : LESS
       typeClassReferenceArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 

@@ -1543,7 +1543,7 @@ networkChannelDeclaration
       networkChannelMarker
       identifier
       networkChannelBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1619,7 +1619,7 @@ networkChannelProperty
     : networkChannelPropertyName
       COLON
       networkChannelPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1921,7 +1921,7 @@ networkChannelTypeAnnotation
     : networkChannelPropertyName
       COLON
       typeExpression
-      SEMI
+      SEMICOLON
     ;
 
 

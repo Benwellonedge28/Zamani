@@ -271,11 +271,11 @@ import Core, Types, Expressions, EffectSets;
  */
 
 customEffectDeclaration
-    : K_CUSTOM
-      K_EFFECT
+    : CUSTOM_KW
+      EFFECT
       identifier
       customEffectParameters?
-      EQUALS
+      ASSIGN
       customEffectDefinition
       SEMICOLON?
     ;
@@ -298,14 +298,14 @@ customEffectDeclaration
  */
 
 customEffectParameters
-    : LESS_THAN
+    : LESS
       customEffectParameter
       (
           COMMA
           customEffectParameter
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -323,7 +323,7 @@ customEffectParameterType
 
 
 customEffectParameterBound
-    : K_WHERE
+    : WHERE
       expression
     ;
 
@@ -407,9 +407,9 @@ customEffectCompositionDefinition
  */
 
 customEffectAdapterDefinition
-    : K_ADAPTS
+    : ADAPTS
       effectReference
-      K_TO
+      TO_KW
       effectReference
       customEffectAdapterBody?
     ;
@@ -439,7 +439,7 @@ customEffectAdapterBody
  */
 
 customEffectMapping
-    : K_MAP
+    : MAP
       qualifiedName
       THIN_ARROW
       qualifiedName
@@ -466,7 +466,7 @@ customEffectMapping
  */
 
 customEffectRefinementDefinition
-    : K_REFINES
+    : REFINES
       effectReference
       customEffectRefinementBody?
     ;
@@ -502,7 +502,7 @@ customEffectRefinementClause
  */
 
 customEffectRequiresClause
-    : K_REQUIRES
+    : REQUIRES
       effectSet
       SEMICOLON?
     ;
@@ -521,7 +521,7 @@ customEffectRequiresClause
  */
 
 customEffectProvidesClause
-    : K_PROVIDES
+    : PROVIDES
       effectSet
       SEMICOLON?
     ;
@@ -543,7 +543,7 @@ customEffectProvidesClause
  */
 
 customEffectExcludesClause
-    : K_EXCLUDES
+    : EXCLUDES
       effectSet
       SEMICOLON?
     ;
@@ -571,7 +571,7 @@ customEffectExcludesClause
  */
 
 customEffectMetadataClause
-    : K_METADATA
+    : METADATA
       LBRACE
       customEffectMetadataEntry*
       RBRACE
@@ -605,8 +605,8 @@ customEffectMetadataEntry
  */
 
 customEffectExternalDefinition
-    : K_EXTERNAL
-      STRING_LITERAL
+    : EXTERNAL
+      STRING
     ;
 
 
@@ -629,10 +629,10 @@ customEffectExternalDefinition
  */
 
 customEffectExtensionDeclaration
-    : K_EXTEND
-      K_EFFECT
+    : EXTEND
+      EFFECT
       effectReference
-      K_AS
+      AS
       identifier
       customEffectExtensionBody?
       SEMICOLON?
@@ -672,10 +672,10 @@ customEffectExtensionClause
  */
 
 customEffectWrapperDeclaration
-    : K_WRAP
-      K_EFFECT
+    : WRAP
+      EFFECT
       effectReference
-      K_AS
+      AS
       identifier
       SEMICOLON?
     ;
@@ -696,8 +696,8 @@ customEffectWrapperDeclaration
  */
 
 customEffectCompatibilityClause
-    : K_COMPATIBLE
-      K_WITH
+    : COMPATIBLE
+      WITH
       effectReference
       SEMICOLON?
     ;

@@ -823,7 +823,7 @@ atomicFetchOperator
     | SUBTRACT
     | AND
     | OR
-    | XOR
+    | CARET
     | MIN
     | MAX
     ;

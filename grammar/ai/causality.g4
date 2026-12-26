@@ -1678,9 +1678,9 @@ causalExpression
 
 causalOperation
     : causalOperationName
-      LEFT_PAREN
+      LPAREN
       causalArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -1753,13 +1753,13 @@ causalNamedArgument
  */
 
 causalContext
-    : LEFT_PAREN
+    : LPAREN
       causalContextItem
       (
           COMMA
           causalContextItem
       )*
-      RIGHT_PAREN
+      RPAREN
     ;
 
 

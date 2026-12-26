@@ -981,7 +981,7 @@ hdlParallelDependencyDeclaration
 hdlParallelConnectionDeclaration
     : CONNECT
       hdlParallelEndpoint
-      TO
+      TO_KW
       hdlParallelEndpoint
       hdlParallelConnectionPropertyBlock?
       SEMICOLON?

@@ -803,5 +803,5 @@ options {
  * Do not define typeExpression here.
  */
 sliceType
-    : LBRACK typeExpression RBRACK
+    : LBRACKET typeExpression RBRACKET
     ;

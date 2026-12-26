@@ -828,12 +828,12 @@ policyHeader
 
 
 policyVersion
-    : VERSION versionExpression
+    : VERSION_KW versionExpression
     ;
 
 
 policyDescription
-    : DESCRIPTION STRING_LITERAL
+    : DESCRIPTION STRING
     ;
 
 
@@ -961,7 +961,7 @@ policyForClause
 
 
 policyOnClause
-    : ON expression
+    : ON_KW expression
     ;
 
 
@@ -1294,7 +1294,7 @@ policyCapabilityClause
  */
 
 policyAttributeClause
-    : ATTRIBUTE identifier ASSIGN expression
+    : ATTRIBUTE_KW identifier ASSIGN expression
     ;
 
 
@@ -1345,7 +1345,7 @@ policyOverride
  * ========================================================================== */
 
 policyBinding
-    : BIND policyBindingSubject TO qualifiedName SEMICOLON
+    : BIND policyBindingSubject TO_KW qualifiedName SEMICOLON
     ;
 
 

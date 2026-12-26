@@ -914,7 +914,7 @@ requirementPrimary
 
 
 requirementGroup
-    : LEFT_PAREN requirementExpression RIGHT_PAREN
+    : LPAREN requirementExpression RPAREN
     ;
 
 

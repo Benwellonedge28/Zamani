@@ -1082,8 +1082,8 @@ hardwareDialectPredicateAtom
 
 hardwareDialectComparisonOperator
     : ASSIGN
-    | LT
-    | GT
+    | LESS
+    | GREATER
     ;
 
 
@@ -1153,7 +1153,7 @@ hardwareDialectAttributeArgument
  */
 
 hardwareDialectSpecialization
-    : LT hardwareDialectSpecializationArgumentList GT
+    : LESS hardwareDialectSpecializationArgumentList GREATER
     ;
 
 hardwareDialectSpecializationArgumentList

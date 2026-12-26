@@ -553,7 +553,7 @@ options {
  */
 
 metaSchemaDeclaration
-    : K_SCHEMA
+    : SCHEMA
       identifier
       genericParameters?
       whereClause?
@@ -587,7 +587,7 @@ metaSchemaStatement
  */
 
 metaSchemaOptions
-    : K_WITH
+    : WITH
       LBRACE
       metaSchemaOption*
       RBRACE
@@ -595,7 +595,7 @@ metaSchemaOptions
 
 metaSchemaOption
     : attribute
-    | identifier ASSIGN expression SEMI
+    | identifier ASSIGN expression SEMICOLON
     ;
 
 /*
@@ -630,8 +630,8 @@ metaSchemaMember
  */
 
 metaSchemaReference
-    : identifier ASSIGN qualifiedName SEMI
-    | qualifiedName SEMI
+    : identifier ASSIGN qualifiedName SEMICOLON
+    | qualifiedName SEMICOLON
     ;
 
 /*
@@ -648,10 +648,10 @@ metaSchemaReference
 
 metaSchemaSelection
     : identifier
-      K_FROM
+      FROM
       metaSchemaSubject
       metaSchemaSelector?
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaSubject
@@ -661,7 +661,7 @@ metaSchemaSubject
 
 metaSchemaSelector
     : DOT identifier
-    | LBRACK expression RBRACK
+    | LBRACKET expression RBRACKET
     ;
 
 /*
@@ -683,7 +683,7 @@ metaSchemaProjection
       COMMA
       metaSchemaProjectionList
       RPAREN
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaProjectionList
@@ -713,7 +713,7 @@ metaSchemaTransformation
     : identifier
       metaSchemaSubject
       metaSchemaTransformationBody?
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaTransformationBody
@@ -732,33 +732,33 @@ metaSchemaTransformationOperation
     ;
 
 metaSchemaAddMember
-    : K_ADD
+    : ADD
       identifier
       COLON
       typeExpression
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaRemoveMember
-    : K_REMOVE
+    : REMOVE_KW
       identifier
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaRenameMember
-    : K_RENAME
+    : RENAME
       identifier
-      K_TO
+      TO_KW
       identifier
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaReplaceType
-    : K_REPLACE
+    : REPLACE
       identifier
       COLON
       typeExpression
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaAnnotate
@@ -766,9 +766,9 @@ metaSchemaAnnotate
     ;
 
 metaSchemaAssert
-    : K_ASSERT
+    : ASSERT
       expression
-      SEMI
+      SEMICOLON
     ;
 
 /*
@@ -790,7 +790,7 @@ metaSchemaComposition
       (COMMA metaSchemaCompositionOperand)*
       COMMA?
       RPAREN
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaCompositionOperand
@@ -813,7 +813,7 @@ metaSchemaDerivation
     : identifier
       qualifiedName
       metaSchemaDerivationArguments?
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaDerivationArguments
@@ -848,21 +848,21 @@ metaSchemaArgument
 
 metaSchemaGeneration
     : identifier
-      K_FROM
+      FROM
       metaSchemaSubject
       metaSchemaGenerationOptions?
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaGenerationOptions
-    : K_WITH
+    : WITH
       LBRACE
       metaSchemaGenerationOption*
       RBRACE
     ;
 
 metaSchemaGenerationOption
-    : identifier ASSIGN expression SEMI
+    : identifier ASSIGN expression SEMICOLON
     | attribute
     ;
 
@@ -881,7 +881,7 @@ metaSchemaValidation
     : identifier
       metaSchemaSubject
       metaSchemaValidationBody?
-      SEMI
+      SEMICOLON
     ;
 
 metaSchemaValidationBody
@@ -891,7 +891,7 @@ metaSchemaValidationBody
     ;
 
 metaSchemaValidationRule
-    : K_ASSERT expression SEMI
+    : ASSERT expression SEMICOLON
     | attribute
     ;
 
@@ -911,7 +911,7 @@ metaSchemaCompatibility
       metaSchemaSubject
       identifier
       metaSchemaSubject
-      SEMI
+      SEMICOLON
     ;
 
 /*
@@ -929,7 +929,7 @@ metaSchemaProvenance
     : identifier
       ASSIGN
       metaSchemaSubject
-      SEMI
+      SEMICOLON
     ;
 
 /*
@@ -952,10 +952,10 @@ metaSchemaPolicy
     ;
 
 metaSchemaPolicyEntry
-    : K_REQUIRES expression SEMI
-    | K_CONSTRAINS expression SEMI
-    | K_PREFERS expression SEMI
-    | K_HINT expression SEMI
+    : REQUIRES expression SEMICOLON
+    | CONSTRAINS expression SEMICOLON
+    | PREFERS expression SEMICOLON
+    | HINT expression SEMICOLON
     ;
 
 /*
@@ -978,7 +978,7 @@ metaSchemaQuery
 
 metaSchemaQueryOperation
     : DOT identifier
-    | LBRACK expression RBRACK
+    | LBRACKET expression RBRACKET
     | LPAREN metaSchemaArgumentList? RPAREN
     ;
 

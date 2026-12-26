@@ -189,7 +189,7 @@ languageIdentifier
  */
 
 languageVersionSpec
-    : VERSION versionExpression
+    : VERSION_KW versionExpression
     | versionExpression
     ;
 
@@ -384,8 +384,8 @@ qualifiedVersionReference
 
 versionRange
     : versionRangeEndpoint
-    | versionRangeStart RANGE_EXCLUSIVE versionRangeEnd
-    | versionRangeStart RANGE_INCLUSIVE versionRangeEnd
+    | versionRangeStart DOT_DOT versionRangeEnd
+    | versionRangeStart DOT_DOT_EQ versionRangeEnd
     ;
 
 
@@ -406,12 +406,12 @@ versionRangeEndpoint
 
 
 versionComparator
-    : LT
-    | LE
-    | GT
-    | GE
-    | EQ
-    | NE
+    : LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
+    | EQUAL_EQUAL
+    | NOT_EQUAL
     ;
 
 
@@ -447,7 +447,7 @@ versionConstraintExpression
     | versionConstraintExpression AND versionConstraintTerm
     | versionConstraintExpression OR versionConstraintTerm
     | NOT versionConstraintExpression
-    | LEFT_PAREN versionConstraintExpression RIGHT_PAREN
+    | LPAREN versionConstraintExpression RPAREN
     ;
 
 
@@ -617,7 +617,7 @@ versionChannel
  */
 
 languageVersionAttributes
-    : LEFT_BRACKET languageVersionAttributeList RIGHT_BRACKET
+    : LBRACKET languageVersionAttributeList RBRACKET
     ;
 
 
@@ -664,7 +664,7 @@ versionAttributeValue
  */
 
 versionRequirementBlock
-    : REQUIRES VERSION LEFT_BRACE versionRequirement* RIGHT_BRACE
+    : REQUIRES VERSION_KW LBRACE versionRequirement* RBRACE
     ;
 
 
@@ -690,7 +690,7 @@ versionRequirementEntry
  */
 
 versionCapabilityDeclaration
-    : SUPPORTS VERSION LEFT_BRACE versionCapabilityEntry* RIGHT_BRACE
+    : SUPPORTS VERSION_KW LBRACE versionCapabilityEntry* RBRACE
     ;
 
 
@@ -721,7 +721,7 @@ versionCapabilityEntry
  */
 
 dialectVersionDeclaration
-    : DIALECT identifier VERSION versionExpression SEMICOLON
+    : DIALECT identifier VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -737,7 +737,7 @@ dialectVersionDeclaration
  */
 
 packageVersionDeclaration
-    : PACKAGE identifier VERSION versionExpression SEMICOLON
+    : PACKAGE identifier VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -748,12 +748,12 @@ packageVersionDeclaration
  */
 
 apiVersionDeclaration
-    : API identifier VERSION versionExpression SEMICOLON
+    : API identifier VERSION_KW versionExpression SEMICOLON
     ;
 
 
 abiVersionDeclaration
-    : ABI identifier VERSION versionExpression SEMICOLON
+    : ABI identifier VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -819,7 +819,7 @@ versionPolicy
 
 
 versionPolicyDeclaration
-    : VERSION versionPolicy versionExpression SEMICOLON
+    : VERSION_KW versionPolicy versionExpression SEMICOLON
     ;
 
 
@@ -835,7 +835,7 @@ versionPolicyDeclaration
  */
 
 versionedContract
-    : identifier VERSION versionExpression SEMICOLON
+    : identifier VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -858,7 +858,7 @@ identifier
 
 qualifiedIdentifier
     : identifier
-    | qualifiedIdentifier NAMESPACE_SEPARATOR identifier
+    | qualifiedIdentifier DOUBLE_COLON identifier
     ;
 
 

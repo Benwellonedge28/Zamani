@@ -379,7 +379,7 @@ import Names, Types, Expressions, Attributes;
 hdlInterfaceDeclaration
     : hdlInterfaceAttribute*
       hdlInterfaceModifier*
-      K_INTERFACE
+      INTERFACE
       identifier
       hdlInterfaceGenericParameters?
       hdlInterfaceExtendsClause?
@@ -391,7 +391,7 @@ hdlInterfaceDeclaration
 hdlInterfaceImplementation
     : hdlInterfaceAttribute*
       hdlInterfaceImplementationModifier*
-      K_IMPLEMENTS
+      IMPLEMENTS
       hdlInterfaceImplementationTarget
       hdlInterfaceImplementationGenericArguments?
       hdlInterfaceImplementationBody
@@ -406,7 +406,7 @@ hdlInterfaceReference
 
 hdlInterfaceBinding
     : hdlInterfaceAttribute*
-      K_BIND
+      BIND
       hdlInterfaceBindingName?
       hdlInterfaceReference
       hdlInterfaceBindingBody?
@@ -430,12 +430,12 @@ hdlInterfaceConnection
  */
 
 hdlInterfaceModifier
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
-    | K_ABSTRACT
-    | K_SEALED
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
+    | ABSTRACT
+    | SEALED
     ;
 
 
@@ -445,9 +445,9 @@ hdlInterfaceAttribute
 
 
 hdlInterfaceGenericParameters
-    : LT
+    : LESS
       hdlInterfaceGenericParameterList
-      GT
+      GREATER
     ;
 
 
@@ -485,7 +485,7 @@ hdlInterfaceGenericParameterDefault
 
 
 hdlInterfaceExtendsClause
-    : K_EXTENDS
+    : EXTENDS
       hdlInterfaceParentList
     ;
 
@@ -507,9 +507,9 @@ hdlInterfaceParent
 
 
 hdlInterfaceGenericArguments
-    : LT
+    : LESS
       hdlInterfaceGenericArgumentList
-      GT
+      GREATER
     ;
 
 
@@ -541,7 +541,7 @@ hdlInterfaceGenericArgument
  */
 
 hdlInterfaceWhereClause
-    : K_WHERE
+    : WHERE
       hdlInterfaceWhereConstraintList
     ;
 
@@ -642,7 +642,7 @@ hdlInterfacePort
  */
 
 hdlInterfaceSignal
-    : K_SIGNAL
+    : SIGNAL
       identifier
       (
           COLON
@@ -674,7 +674,7 @@ hdlInterfaceInitializer
  */
 
 hdlInterfaceParameter
-    : K_PARAMETER
+    : PARAMETER
       identifier
       (
           COLON
@@ -710,7 +710,7 @@ hdlInterfaceParameter
  */
 
 hdlInterfaceProtocol
-    : K_PROTOCOL
+    : PROTOCOL
       qualifiedName
       hdlInterfaceProtocolParameters?
       hdlInterfaceProtocolBody?
@@ -779,21 +779,21 @@ hdlInterfaceProtocolProperty
 
 
 hdlInterfaceProtocolRequirement
-    : K_REQUIRES
+    : REQUIRES
       expression
       SEMICOLON
     ;
 
 
 hdlInterfaceProtocolGuarantee
-    : K_GUARANTEES
+    : GUARANTEES
       expression
       SEMICOLON
     ;
 
 
 hdlInterfaceProtocolMessage
-    : K_MESSAGE
+    : MESSAGE
       identifier
       (
           COLON
@@ -815,7 +815,7 @@ hdlInterfaceProtocolMessage
  */
 
 hdlInterfaceRequirement
-    : K_REQUIRES
+    : REQUIRES
       hdlInterfaceRequirementBody
     ;
 
@@ -837,7 +837,7 @@ hdlInterfaceRequirementBody
  */
 
 hdlInterfaceGuarantee
-    : K_GUARANTEES
+    : GUARANTEES
       hdlInterfaceGuaranteeBody
     ;
 
@@ -864,7 +864,7 @@ hdlInterfaceGuaranteeBody
  */
 
 hdlInterfaceCapability
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       hdlInterfaceCapabilityArguments?
       SEMICOLON
@@ -905,7 +905,7 @@ hdlInterfaceCapabilityArgument
  */
 
 hdlInterfaceContract
-    : K_CONTRACT
+    : CONTRACT
       LBRACE
       hdlInterfaceContractItem*
       RBRACE
@@ -920,7 +920,7 @@ hdlInterfaceContractItem
 
 
 hdlInterfaceRequiresClause
-    : K_REQUIRES
+    : REQUIRES
       LPAREN
       expression
       RPAREN
@@ -929,7 +929,7 @@ hdlInterfaceRequiresClause
 
 
 hdlInterfaceEnsuresClause
-    : K_ENSURES
+    : ENSURES
       LPAREN
       expression
       RPAREN
@@ -938,7 +938,7 @@ hdlInterfaceEnsuresClause
 
 
 hdlInterfaceInvariantClause
-    : K_INVARIANT
+    : INVARIANT
       LPAREN
       expression
       RPAREN
@@ -975,9 +975,9 @@ hdlInterfaceNestedInterface
  */
 
 hdlInterfaceImplementationModifier
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | INTERNAL
     ;
 
 
@@ -1087,7 +1087,7 @@ hdlInterfaceConnectionEndpoint
 
 hdlInterfaceConnectionOperator
     : ASSIGN
-    | K_CONNECT
+    | CONNECT
     ;
 
 

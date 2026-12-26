@@ -540,7 +540,7 @@ deterministicBuildEntry
  */
 
 deterministicRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
@@ -555,7 +555,7 @@ deterministicRequirement
  */
 
 deterministicConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
@@ -570,7 +570,7 @@ deterministicConstraint
  */
 
 deterministicPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
@@ -583,7 +583,7 @@ deterministicPreference
  */
 
 deterministicHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;
 
 
@@ -606,7 +606,7 @@ deterministicHint
  */
 
 deterministicCapability
-    : CAPABILITY expression SEMI?
+    : CAPABILITY expression SEMICOLON?
     ;
 
 
@@ -627,8 +627,8 @@ deterministicCapability
  */
 
 deterministicResource
-    : RESOURCE expression SEMI?
-    | RESOURCES expression SEMI?
+    : RESOURCE expression SEMICOLON?
+    | RESOURCES expression SEMICOLON?
     ;
 
 
@@ -776,7 +776,7 @@ deterministicProperty
  */
 
 deterministicNamedValue
-    : deterministicValueName deterministicValueAssignment SEMI?
+    : deterministicValueName deterministicValueAssignment SEMICOLON?
     ;
 
 

@@ -798,7 +798,7 @@ classParameterDefault
 
 
 classReturnClause
-    : ARROW
+    : THIN_ARROW
       typeExpression
     ;
 
@@ -967,7 +967,7 @@ classPropertyAccessorBlock
 classPropertyAccessor
     : GET
       classAccessorTermination
-    | SET
+    | SET_KW
       classAccessorTermination
     ;
 

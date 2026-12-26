@@ -1132,5 +1132,5 @@ tokenVocab = ZamaniLexer;
 * No semantic validation occurs here.
   */
   returnStatement
-  : K_RETURN expression? SEMICOLON
+  : RETURN expression? SEMICOLON
   ;

@@ -386,13 +386,9 @@ expression
  *
  * DO NOT implement assignment operators here.
  */
-assignmentExpression
-    : assignmentExpressionDelegate
-    ;
+/* assignmentExpression is owned by expressions/assignment.g4 (grammar AssignmentExpressions); a local rule plus a delegate back to it formed a loop. */
 
-assignmentExpressionDelegate
-    : AssignmentExpressions_assignmentExpression
-    ;
+
 
 
 /*
@@ -405,8 +401,15 @@ assignmentExpressionDelegate
  * Conditional expressions remain value-producing expressions and are therefore
  * valid anywhere an expression is expected.
  */
+/*
+ * conditionals.g4 owns `if` expressions and the ternary form, but its
+ * ternaryConditionalExpression requires `?`, so it cannot be the level every
+ * expression passes through. This level falls through to rangeExpression
+ * and adds the optional ternary tail.
+ */
 conditionalExpression
-    : ConditionalsParser_conditionalExpression
+    : ifExpression
+    | rangeExpression ( '?' expression COLON conditionalExpression )?
     ;
 
 
@@ -417,8 +420,14 @@ conditionalExpression
  *
  * Ranges owns range syntax.
  */
+/*
+ * ranges.g4 owns the range operators. Its rangeExpression requires an
+ * operator, so this level falls through to logicalOrExpression and adds an
+ * optional range tail.
+ */
 rangeExpression
-    : Ranges_rangeExpression
+    : logicalOrExpression ( rangeOperator logicalOrExpression? )?
+    | rangeOperator logicalOrExpression?
     ;
 
 
@@ -658,13 +667,9 @@ prefixExpression
  *
  * This is deliberately a single boundary.
  */
-postfixExpression
-    : postfixExpressionDelegate
-    ;
+/* postfixExpression is owned by expressions/postfix.g4 (grammar Postfix); a local rule plus a delegate back to it formed a loop. */
 
-postfixExpressionDelegate
-    : Postfix_postfixExpression
-    ;
+
 
 
 /*
@@ -697,7 +702,6 @@ primaryExpression
     | knowledgeExpression
     | uncertaintyExpression
     | queryExpression
-    | policyExpression
     | effectExpression
     | compileTimeExpression
     | metaprogrammingExpression
@@ -705,6 +709,8 @@ primaryExpression
     | newExpression
     | thisExpression
     | superExpression
+    /* policyExpression (core/policies.g4) is a plain expression; as a
+       primary alternative it made the expression grammar left-recursive. */
     ;
 
 

@@ -370,10 +370,10 @@ hardwareNegotiationDeclaration
  */
 
 hardwareNegotiationVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 
@@ -389,13 +389,13 @@ hardwareNegotiationVisibility
  */
 
 hardwareNegotiationModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -434,9 +434,9 @@ hardwareNegotiationAnnotationArguments
 
 hardwareNegotiationAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | QUANTUM_LITERAL
     | hardwareNegotiationQualifiedName
     | hardwareNegotiationExpression
@@ -461,14 +461,14 @@ hardwareNegotiationAnnotationArgument
  */
 
 hardwareNegotiationParameters
-    : LT
+    : LESS
       hardwareNegotiationParameter
       (
           COMMA
           hardwareNegotiationParameter
       )*
       COMMA?
-      GT
+      GREATER
     ;
 
 
@@ -497,7 +497,7 @@ hardwareNegotiationParameter
  */
 
 hardwareNegotiationExtends
-    : K_EXTENDS
+    : EXTENDS
       hardwareNegotiationQualifiedName
       (
           COMMA
@@ -561,7 +561,7 @@ hardwareNegotiationStatement
  */
 
 hardwareNegotiationRequirement
-    : K_REQUIRES
+    : REQUIRES
       hardwareNegotiationCondition
       SEMICOLON
     ;
@@ -582,7 +582,7 @@ hardwareNegotiationRequirement
  */
 
 hardwareNegotiationConstraint
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareNegotiationCondition
       SEMICOLON
     ;
@@ -604,7 +604,7 @@ hardwareNegotiationConstraint
  */
 
 hardwareNegotiationCapability
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareNegotiationCapabilityReference
       SEMICOLON
     ;
@@ -630,7 +630,7 @@ hardwareNegotiationCapabilityReference
  */
 
 hardwareNegotiationResource
-    : K_RESOURCE
+    : RESOURCE
       hardwareNegotiationResourceReference
       (
           hardwareNegotiationComparisonOperator
@@ -655,7 +655,7 @@ hardwareNegotiationResourceReference
  */
 
 hardwareNegotiationPreference
-    : K_PREFER
+    : PREFER
       hardwareNegotiationCondition
       SEMICOLON
     ;
@@ -674,7 +674,7 @@ hardwareNegotiationPreference
  */
 
 hardwareNegotiationHint
-    : K_HINT
+    : HINT
       hardwareNegotiationCondition
       SEMICOLON
     ;
@@ -692,7 +692,7 @@ hardwareNegotiationHint
  */
 
 hardwareNegotiationAlternative
-    : K_ALTERNATIVE
+    : ALTERNATIVE
       hardwareNegotiationAlternativeSpecification
     ;
 
@@ -723,7 +723,7 @@ hardwareNegotiationAlternativeBody
  */
 
 hardwareNegotiationFallback
-    : K_FALLBACK
+    : FALLBACK
       hardwareNegotiationFallbackSpecification
     ;
 
@@ -753,7 +753,7 @@ hardwareNegotiationFallbackSpecification
  */
 
 hardwareNegotiationWhen
-    : K_WHEN
+    : WHEN
       hardwareNegotiationCondition
       hardwareNegotiationAlternativeBody
     ;
@@ -769,7 +769,7 @@ hardwareNegotiationWhen
  */
 
 hardwareNegotiationProfile
-    : K_PROFILE
+    : PROFILE
       IDENTIFIER
       hardwareNegotiationParameters?
       hardwareNegotiationAlternativeBody
@@ -786,7 +786,7 @@ hardwareNegotiationProfile
  */
 
 hardwareNegotiationContract
-    : K_CONTRACT
+    : CONTRACT
       IDENTIFIER
       hardwareNegotiationParameters?
       hardwareNegotiationAlternativeBody
@@ -805,7 +805,7 @@ hardwareNegotiationContract
  */
 
 hardwareNegotiationGroup
-    : K_GROUP
+    : GROUP
       IDENTIFIER
       hardwareNegotiationAlternativeBody
     ;
@@ -823,7 +823,7 @@ hardwareNegotiationGroup
  */
 
 hardwareNegotiationAssertion
-    : K_ASSERT
+    : ASSERT
       hardwareNegotiationCondition
       SEMICOLON
     ;
@@ -882,7 +882,7 @@ hardwareNegotiationCondition
 hardwareNegotiationConditionOr
     : hardwareNegotiationConditionAnd
       (
-          K_OR
+          OR
           hardwareNegotiationConditionAnd
       )*
     ;
@@ -891,14 +891,14 @@ hardwareNegotiationConditionOr
 hardwareNegotiationConditionAnd
     : hardwareNegotiationConditionNot
       (
-          K_AND
+          AND
           hardwareNegotiationConditionNot
       )*
     ;
 
 
 hardwareNegotiationConditionNot
-    : K_NOT
+    : NOT
       hardwareNegotiationConditionNot
     | hardwareNegotiationConditionAtom
     ;
@@ -933,12 +933,12 @@ hardwareNegotiationPredicate
  */
 
 hardwareNegotiationComparisonOperator
-    : K_EQ
-    | K_NE
-    | K_LT
-    | K_LE
-    | K_GT
-    | K_GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 
@@ -1017,10 +1017,10 @@ hardwareNegotiationExpressionOperator
 
 hardwareNegotiationPrimary
     : hardwareNegotiationQualifiedName
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
     | QUANTUM_LITERAL
     | LPAREN
       hardwareNegotiationExpression

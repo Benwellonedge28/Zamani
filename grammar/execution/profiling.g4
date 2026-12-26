@@ -1615,7 +1615,7 @@ profilingPropertyEntry
  */
 
 profilingEntryTerminator
-    : SEMI
+    : SEMICOLON
     ;
 
 
@@ -1630,7 +1630,7 @@ profilingEntryTerminator
  */
 
 profilingTerminator
-    : SEMI
+    : SEMICOLON
     ;
 
 

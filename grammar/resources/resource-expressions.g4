@@ -929,10 +929,10 @@ resourceComparisonForm
 
 
 resourceComparisonOperator
-    : EQ_EQ
-    | NOT_EQ
-    | LE
-    | GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS_EQUAL
+    | GREATER_EQUAL
     | LESS
     | GREATER
     ;
@@ -952,8 +952,8 @@ resourceEqualityForm
 
 
 resourceEqualityOperator
-    : EQ_EQ
-    | NOT_EQ
+    : EQUAL_EQUAL
+    | NOT_EQUAL
     ;
 
 
@@ -973,8 +973,8 @@ resourceOrderingForm
 resourceOrderingOperator
     : LESS
     | GREATER
-    | LE
-    | GE
+    | LESS_EQUAL
+    | GREATER_EQUAL
     ;
 
 

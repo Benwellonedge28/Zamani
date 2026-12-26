@@ -1109,9 +1109,9 @@ postfixSpreadArgument
  */
 callTypeArguments
     : DOUBLE_COLON
-      LESS_THAN
+      LESS
       callTypeArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -1210,7 +1210,7 @@ postfixMember
  * validation rejects the construct.
  */
 postfixOptionalMember
-    : QUESTION
+    : '?'
       DOT
       identifier
     ;
@@ -1266,8 +1266,8 @@ postfixQualifiedMember
  * The grammar does not impose those restrictions.
  */
 postfixUpdate
-    : PLUS_PLUS
-    | MINUS_MINUS
+    : INCREMENT
+    | DECREMENT
     ;
 
 

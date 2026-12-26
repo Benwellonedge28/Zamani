@@ -821,7 +821,7 @@ import Core,
  */
 
 cachingDeclaration
-    : CACHING cachingSpecification SEMI?
+    : CACHING cachingSpecification SEMICOLON?
     ;
 
 
@@ -886,7 +886,7 @@ cachingProperty
     : cachingPropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

@@ -751,7 +751,7 @@ networkCapabilityReference
 networkCapabilityRequirement
     : REQUIRES
       networkCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -776,7 +776,7 @@ networkCapabilityRequirement
 networkCapabilityProvision
     : PROVIDES
       networkCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -789,7 +789,7 @@ networkCapabilityProvision
 networkCapabilityConstraint
     : CONSTRAINT
       networkCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -804,7 +804,7 @@ networkCapabilityConstraint
 networkCapabilityPreference
     : PREFERENCE
       networkCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1057,7 +1057,7 @@ networkCapabilitySet
 
 networkCapabilitySetMember
     : networkCapabilityReference
-      SEMI
+      SEMICOLON
     | networkCapabilityProvision
     | networkCapabilityRequirement
     | networkCapabilityConstraint
@@ -1099,7 +1099,7 @@ networkCapabilityNegotiation
 
 networkCapabilityNegotiationMember
     : networkCapabilityPredicate
-      SEMI
+      SEMICOLON
     | networkCapabilityMetadata
     ;
 
@@ -1124,7 +1124,7 @@ networkCapabilityMetadata
     : PROPERTY
       identifier
       networkCapabilityMetadataValue?
-      SEMI
+      SEMICOLON
     ;
 
 

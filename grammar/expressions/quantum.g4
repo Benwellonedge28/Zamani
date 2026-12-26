@@ -414,7 +414,7 @@ quantumExpression
  * composition during integration.
  */
 quantumBlockExpression
-    : K_QUANTUM LBRACE quantumBlockElement* RBRACE
+    : QUANTUM LBRACE quantumBlockElement* RBRACE
     ;
 
 quantumBlockElement
@@ -453,7 +453,7 @@ quantumBlockStatement
  * Operation identity remains an open qualified name.
  */
 quantumApplyExpression
-    : K_APPLY quantumOperationSpecification quantumTargetClause
+    : APPLY quantumOperationSpecification quantumTargetClause
     ;
 
 
@@ -564,9 +564,9 @@ quantumOperationModifier
  * The optional cardinality is a program-level value, not a grammar limit.
  */
 quantumControlModifier
-    : K_CONTROL
+    : CONTROL
       quantumControlSpecification?
-    | K_CONTROLLED
+    | CONTROLLED
       quantumControlSpecification?
     ;
 
@@ -579,7 +579,7 @@ quantumControlSpecification
  * Adjoint modifier.
  */
 quantumAdjointModifier
-    : K_ADJOINT
+    : ADJOINT
     ;
 
 
@@ -587,7 +587,7 @@ quantumAdjointModifier
  * Inverse modifier.
  */
 quantumInverseModifier
-    : K_INVERSE
+    : INVERSE
     ;
 
 
@@ -610,8 +610,8 @@ quantumInverseModifier
  * Physical placement is not represented here.
  */
 quantumTargetClause
-    : K_TARGET quantumTargetList
-    | K_TO quantumTargetList
+    : TARGET quantumTargetList
+    | TO_KW quantumTargetList
     ;
 
 quantumTargetList
@@ -685,7 +685,7 @@ quantumParenthesizedTarget
  * The result type and measurement semantics belong to semantic analysis.
  */
 quantumMeasureExpression
-    : K_MEASURE quantumMeasurementOperand
+    : MEASURE quantumMeasurementOperand
     ;
 
 quantumMeasurementOperand
@@ -703,7 +703,7 @@ quantumMeasurementOperand
  * Reset semantics are downstream concerns.
  */
 quantumResetExpression
-    : K_RESET quantumTargetList
+    : RESET quantumTargetList
     ;
 
 
@@ -719,7 +719,7 @@ quantumResetExpression
  * The grammar does not determine how a backend realizes it.
  */
 quantumBarrierExpression
-    : K_BARRIER quantumTargetList?
+    : BARRIER quantumTargetList?
     ;
 
 
@@ -738,7 +738,7 @@ quantumBarrierExpression
  *     - native gate decomposition.
  */
 quantumEntangleExpression
-    : K_ENTANGLE quantumTargetList
+    : ENTANGLE quantumTargetList
     ;
 
 
@@ -755,7 +755,7 @@ quantumEntangleExpression
  *     controlled(2) operation to controls, targets
  */
 quantumControlledExpression
-    : K_CONTROLLED
+    : CONTROLLED
       quantumOperationSpecification
       quantumTargetClause
     ;
@@ -772,7 +772,7 @@ quantumControlledExpression
  * adjoint and how it is represented in quantum::ir.
  */
 quantumAdjointExpression
-    : K_ADJOINT quantumOperationReference
+    : ADJOINT quantumOperationReference
     ;
 
 quantumOperationReference
@@ -788,7 +788,7 @@ quantumOperationReference
  * Inverse expression.
  */
 quantumInverseExpression
-    : K_INVERSE quantumOperationReference
+    : INVERSE quantumOperationReference
     ;
 
 
@@ -807,7 +807,7 @@ quantumInverseExpression
  * The physical measurement strategy is not grammar-level information.
  */
 quantumObserveExpression
-    : K_OBSERVE quantumObservableSpecification
+    : OBSERVE quantumObservableSpecification
     ;
 
 quantumObservableSpecification
@@ -820,7 +820,7 @@ quantumObservableName
     ;
 
 quantumObservableTargets
-    : K_ON quantumTargetList
+    : ON_KW quantumTargetList
     ;
 
 

@@ -997,9 +997,9 @@ dialectExtensionGroupMarker
  * No executable source statements are permitted here.
  */
 dialectExtensionPointValue
-    : STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : STRING
+    | INTEGER
+    | FLOAT
     | TRUE
     | FALSE
     | qualifiedNameReference

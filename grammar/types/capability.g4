@@ -606,10 +606,10 @@ options {
  * Optional type/value parameters may follow the identity.
  */
 capabilityType
-    : K_CAPABILITY
-      LESS_THAN
+    : CAPABILITY
+      LESS
       capabilityTypeArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -689,7 +689,7 @@ capabilityIdentity
  * whether the identity is well formed.
  */
 capabilityStringIdentity
-    : STRING_LITERAL
+    : STRING
     ;
 
 
@@ -790,8 +790,8 @@ capabilityValueOperator
     | MODULO
     | LEFT_SHIFT
     | RIGHT_SHIFT
-    | BIT_AND
-    | BIT_OR
+    | AMPERSAND
+    | PIPE
     | CARET
     ;
 
@@ -800,7 +800,7 @@ capabilityValueOperator
  * Primary capability type value.
  */
 capabilityValuePrimary
-    : INTEGER_LITERAL
+    : INTEGER
     | IDENTIFIER
     | capabilityQualifiedValue
     | capabilityValueParenthesized
@@ -856,7 +856,7 @@ capabilityVersionConstraint
  * One version requirement.
  */
 capabilityVersionRequirement
-    : VERSION
+    : VERSION_KW
       capabilityVersionOperator
       capabilityVersion
     ;
@@ -868,11 +868,11 @@ capabilityVersionRequirement
  * These tokens must come from the canonical operator vocabulary.
  */
 capabilityVersionOperator
-    : EQUAL
+    : ASSIGN
     | NOT_EQUAL
-    | LESS_THAN
+    | LESS
     | LESS_EQUAL
-    | GREATER_THAN
+    | GREATER
     | GREATER_EQUAL
     ;
 
@@ -885,12 +885,12 @@ capabilityVersionOperator
  * No finite version width is imposed by the grammar.
  */
 capabilityVersion
-    : INTEGER_LITERAL
+    : INTEGER
       DOT
-      INTEGER_LITERAL
+      INTEGER
       (
           DOT
-          INTEGER_LITERAL
+          INTEGER
       )?
       (
           capabilityVersionPrerelease
@@ -924,7 +924,7 @@ capabilityVersionPrerelease
  */
 capabilityVersionIdentifier
     : IDENTIFIER
-    | INTEGER_LITERAL
+    | INTEGER
     ;
 
 

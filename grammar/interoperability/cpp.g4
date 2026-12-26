@@ -695,13 +695,13 @@ cppTemplateKeyword
     ;
 
 cppTemplateParameterList
-    : LT
+    : LESS
       cppTemplateParameter
       (
           COMMA
           cppTemplateParameter
       )*
-      GT
+      GREATER
     ;
 
 cppTemplateParameter

@@ -537,7 +537,7 @@ hdlClockingEdgeSpecification
 hdlClockingSampleSpecification
     : SAMPLE
       hdlExpressionList
-      ON
+      ON_KW
       hdlClockReference
       hdlClockingEdgeClause?
       hdlClockingSampleBody?
@@ -565,7 +565,7 @@ hdlClockingSampleBody
 hdlClockingCaptureSpecification
     : CAPTURE
       hdlExpressionList
-      ON
+      ON_KW
       hdlClockReference
       hdlClockingEdgeClause?
       hdlClockingSampleBody?
@@ -618,7 +618,7 @@ hdlClockingFromClause
 
 
 hdlClockingToClause
-    : TO
+    : TO_KW
       hdlClockReference
     ;
 

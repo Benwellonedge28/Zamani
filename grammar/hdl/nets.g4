@@ -409,7 +409,7 @@ hdlNetDeclaration
  * Do not replace this with IDENTIFIER.
  */
 hdlNetKeyword
-    : K_NET
+    : NET
     ;
 
 

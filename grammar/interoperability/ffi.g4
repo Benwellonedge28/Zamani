@@ -761,7 +761,7 @@ ffiMarshalClause
 
 ffiMarshalSpecification
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     | LPAREN
       expression
       RPAREN
@@ -783,7 +783,7 @@ ffiOwnershipClause
 
 ffiOwnershipSpecification
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     | expression
     ;
 
@@ -803,7 +803,7 @@ ffiBorrowClause
 
 ffiBorrowSpecification
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     | expression
     ;
 
@@ -1051,7 +1051,7 @@ ffiCompatibilityClause
 
 ffiCompatibilityTarget
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     ;
 
 
@@ -1257,7 +1257,7 @@ ffiAttributeClause
 
 ffiSymbolicValue
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     ;
 
 
@@ -1317,10 +1317,10 @@ ffiCallStatement
 
 ffiCallableTarget
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
       DOUBLE_COLON
       qualifiedName
-    | STRING_LITERAL
+    | STRING
     ;
 
 

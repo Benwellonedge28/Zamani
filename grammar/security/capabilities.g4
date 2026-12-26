@@ -786,7 +786,7 @@ securityCapabilityCondition
 securityCapabilityDelegation
     : DELEGATE
       securityPrincipalReference
-      TO
+      TO_KW
       securityPrincipalReference
       FOR
       securityPermissionReferenceList

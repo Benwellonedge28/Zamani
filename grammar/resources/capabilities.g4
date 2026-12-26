@@ -1164,12 +1164,12 @@ resourceCapabilityPropertySegment
  */
 
 resourceCapabilityPredicateOperator
-    : EQ
-    | NE
-    | LT
-    | LE
-    | GT
-    | GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 

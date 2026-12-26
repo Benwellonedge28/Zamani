@@ -134,7 +134,7 @@ import ResourceExpressions, Names;
  * structure; it does not impose a hardware model.
  */
 resourceDeclaration
-    : K_RESOURCE resourceDeclarationKind? resourceName
+    : RESOURCE resourceDeclarationKind? resourceName
       resourceTypeClause?
       resourceBody?
       SEMICOLON?
@@ -154,9 +154,9 @@ resourceDeclaration
  *   describes a reusable target/resource profile.
  */
 resourceDeclarationKind
-    : K_GROUP
-    | K_CONTRACT
-    | K_PROFILE
+    : GROUP
+    | CONTRACT
+    | PROFILE
     ;
 
 
@@ -168,7 +168,7 @@ resourceDeclarationKind
  * fixed cardinality into the grammar.
  */
 resourcesDeclaration
-    : K_RESOURCES resourceBody
+    : RESOURCES resourceBody
       SEMICOLON?
     ;
 
@@ -179,7 +179,7 @@ resourceBody
 
 
 resourceNestedDeclaration
-    : K_RESOURCE resourceDeclarationKind? resourceName
+    : RESOURCE resourceDeclarationKind? resourceName
       resourceTypeClause?
       resourceBody?
       SEMICOLON?
@@ -254,8 +254,8 @@ resourceMember
  * exist in the repository's documented keyword vocabulary.
  */
 resourceRequirementClause
-    : K_REQUIRE resourceExpression SEMICOLON
-    | K_REQUIRES resourceExpression SEMICOLON
+    : REQUIRE resourceExpression SEMICOLON
+    | REQUIRES resourceExpression SEMICOLON
     ;
 
 
@@ -267,7 +267,7 @@ resourceRequirementClause
  * The semantic layer determines satisfiability and enforcement.
  */
 resourceConstraintClause
-    : K_CONSTRAINT resourceExpression SEMICOLON
+    : CONSTRAINT resourceExpression SEMICOLON
     ;
 
 
@@ -279,8 +279,8 @@ resourceConstraintClause
  * A preference is NOT equivalent to a correctness requirement.
  */
 resourcePreferenceClause
-    : K_PREFER resourceExpression SEMICOLON
-    | K_PREFERENCE resourceExpression SEMICOLON
+    : PREFER resourceExpression SEMICOLON
+    | PREFERENCE resourceExpression SEMICOLON
     ;
 
 
@@ -290,7 +290,7 @@ resourcePreferenceClause
  * A non-binding optimization/runtime suggestion.
  */
 resourceHintClause
-    : K_HINT resourceExpression SEMICOLON
+    : HINT resourceExpression SEMICOLON
     ;
 
 
@@ -304,7 +304,7 @@ resourceHintClause
  * AI engine, or computational substrate from requiring a new grammar keyword.
  */
 resourceCapabilityClause
-    : K_CAPABILITY resourceExpression SEMICOLON
+    : CAPABILITY resourceExpression SEMICOLON
     ;
 
 
@@ -316,7 +316,7 @@ resourceCapabilityClause
  * It does NOT mean a physical device identifier.
  */
 resourceTargetClause
-    : K_TARGET resourceExpression SEMICOLON
+    : TARGET resourceExpression SEMICOLON
     ;
 
 
@@ -333,7 +333,7 @@ resourceTargetClause
  * qualifiedName keeps the namespace open-ended.
  */
 resourcePropertyClause
-    : K_PROPERTY qualifiedName ASSIGN resourceExpression SEMICOLON
+    : PROPERTY qualifiedName ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -342,12 +342,12 @@ resourcePropertyClause
 // ============================================================================
 
 resourceQuantityClause
-    : K_QUANTITY ASSIGN resourceExpression SEMICOLON
+    : QUANTITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceCapacityClause
-    : K_CAPACITY ASSIGN resourceExpression SEMICOLON
+    : CAPACITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -356,7 +356,7 @@ resourceCapacityClause
 // ============================================================================
 
 resourceAvailabilityClause
-    : K_AVAILABILITY ASSIGN resourceExpression SEMICOLON
+    : AVAILABILITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -365,22 +365,22 @@ resourceAvailabilityClause
 // ============================================================================
 
 resourcePerformanceClause
-    : K_PERFORMANCE ASSIGN resourceExpression SEMICOLON
+    : PERFORMANCE ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceLatencyClause
-    : K_LATENCY ASSIGN resourceExpression SEMICOLON
+    : LATENCY ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceThroughputClause
-    : K_THROUGHPUT ASSIGN resourceExpression SEMICOLON
+    : THROUGHPUT ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceBandwidthClause
-    : K_BANDWIDTH ASSIGN resourceExpression SEMICOLON
+    : BANDWIDTH ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -389,12 +389,12 @@ resourceBandwidthClause
 // ============================================================================
 
 resourceEnergyClause
-    : K_ENERGY ASSIGN resourceExpression SEMICOLON
+    : ENERGY ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourcePowerClause
-    : K_POWER ASSIGN resourceExpression SEMICOLON
+    : POWER ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -403,12 +403,12 @@ resourcePowerClause
 // ============================================================================
 
 resourceReliabilityClause
-    : K_RELIABILITY ASSIGN resourceExpression SEMICOLON
+    : RELIABILITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceResilienceClause
-    : K_RESILIENCE ASSIGN resourceExpression SEMICOLON
+    : RESILIENCE ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -417,7 +417,7 @@ resourceResilienceClause
 // ============================================================================
 
 resourceCostClause
-    : K_COST ASSIGN resourceExpression SEMICOLON
+    : COST ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -426,12 +426,12 @@ resourceCostClause
 // ============================================================================
 
 resourcePortabilityClause
-    : K_PORTABILITY ASSIGN resourceExpression SEMICOLON
+    : PORTABILITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
 resourceScalabilityClause
-    : K_SCALABILITY ASSIGN resourceExpression SEMICOLON
+    : SCALABILITY ASSIGN resourceExpression SEMICOLON
     ;
 
 
@@ -447,17 +447,17 @@ resourceScalabilityClause
  * Runtime/resource-management layers decide how the intent is realized.
  */
 resourceReservationClause
-    : K_RESERVE resourceExpression SEMICOLON
+    : RESERVE resourceExpression SEMICOLON
     ;
 
 
 resourceAcquisitionClause
-    : K_ACQUIRE resourceExpression SEMICOLON
+    : ACQUIRE resourceExpression SEMICOLON
     ;
 
 
 resourceReleaseClause
-    : K_RELEASE resourceExpression SEMICOLON
+    : RELEASE resourceExpression SEMICOLON
     ;
 
 
@@ -476,7 +476,7 @@ resourceReleaseClause
  * derived values.
  */
 resourceDerivationClause
-    : K_DERIVE identifier ASSIGN resourceExpression SEMICOLON
+    : DERIVE identifier ASSIGN resourceExpression SEMICOLON
     ;
 
 

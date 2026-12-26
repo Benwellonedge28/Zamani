@@ -816,7 +816,7 @@ securityConstraintHead
  */
 
 securityConstraintTarget
-    : K_FOR
+    : FOR
       securityConstraintReference
     ;
 
@@ -897,7 +897,7 @@ securityConstraintExpression
 
 
 securityConstraintNot
-    : K_NOT
+    : NOT
       securityConstraintExpression
     ;
 
@@ -915,8 +915,8 @@ securityConstraintLogical
 
 
 securityConstraintLogicalOperator
-    : K_AND
-    | K_OR
+    : AND
+    | OR
     ;
 
 

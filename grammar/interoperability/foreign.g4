@@ -1078,7 +1078,7 @@ import
  */
 
 foreignSource
-    : STRING_LITERAL
+    : STRING
     | qualifiedName
     ;
 
@@ -1108,7 +1108,7 @@ foreignSourceReference
 
 foreignIdentity
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     ;
 
 

@@ -1155,12 +1155,12 @@ distributedExecutionConstraint
 
 
 distributedExecutionConstraintOperator
-    : EQUALS
-    | NOT_EQUALS
-    | LESS_THAN
-    | LESS_THAN_EQUAL
-    | GREATER_THAN
-    | GREATER_THAN_EQUAL
+    : ASSIGN
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 

@@ -1246,12 +1246,12 @@ quantumResourceProperty
  * it does not create a second expression hierarchy.
  */
 comparisonOperator
-    : LE
-    | GE
-    | EQ_EQ
-    | NOT_EQ
-    | LT
-    | GT
+    : LESS_EQUAL
+    | GREATER_EQUAL
+    | EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | GREATER
     ;
 
 
@@ -1289,8 +1289,8 @@ quantumResourceRequirementList
  * grouping construct is legal.
  */
 quantumResourceRequirementBlock
-    : K_QUANTUM
-      K_REQUIREMENTS
+    : QUANTUM
+      REQUIREMENTS
       LBRACE
       quantumResourceRequirement*
       RBRACE

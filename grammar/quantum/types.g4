@@ -617,7 +617,7 @@ quantumType
  * This is not a physical resource identifier.
  */
 quantumPrimitiveType
-    : K_QUBIT
+    : QUBIT
     ;
 
 
@@ -633,8 +633,8 @@ quantumPrimitiveType
  * No QEC implementation is selected by the syntax.
  */
 logicalQubitType
-    : K_LOGICAL
-      K_QUBIT
+    : LOGICAL
+      QUBIT
     ;
 
 
@@ -718,7 +718,7 @@ quantumCardinalityMultiplicativeExpression
       (
           STAR quantumCardinalityUnaryExpression
         | SLASH quantumCardinalityUnaryExpression
-        | PERCENT quantumCardinalityUnaryExpression
+        | MODULO quantumCardinalityUnaryExpression
       )*
     ;
 
@@ -744,7 +744,7 @@ quantumCardinalityUnaryExpression
  * Identifiers remain unresolved names.
  */
 quantumCardinalityPrimary
-    : INTEGER_LITERAL
+    : INTEGER
     | IDENTIFIER
     | quantumQualifiedName
     | quantumCardinalityParenthesized
@@ -796,7 +796,7 @@ quantumCardinalityParenthesized
  * Name resolution is semantic.
  */
 quantumQualifiedType
-    : K_QUANTUM
+    : QUANTUM
       DOUBLE_COLON
       quantumQualifiedTypeTail
     ;
@@ -849,10 +849,10 @@ quantumQualifiedTypeTail
  * import cycle.
  */
 quantumQuantumConstructorType
-    : K_QUANTUM
-      LESS_THAN
+    : QUANTUM
+      LESS
       quantumTypeArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -901,7 +901,7 @@ quantumTypeValueArgument
  * dependency.
  */
 quantumTypeArgumentAtom
-    : INTEGER_LITERAL
+    : INTEGER
     | IDENTIFIER
     | quantumQualifiedName
     | quantumPrimitiveType

@@ -777,7 +777,7 @@ networkStreamDeclaration
       qualifiedName
       networkStreamTypeAnnotation?
       networkStreamBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -855,7 +855,7 @@ networkStreamProperty
     : networkStreamPropertyName
       COLON
       networkStreamPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -931,7 +931,7 @@ networkStreamNestedBlock
       LBRACE
       networkStreamNestedMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 

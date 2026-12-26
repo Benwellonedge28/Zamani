@@ -493,7 +493,7 @@ bindingIdentifier
  * the surrounding construct requires a binding.
  */
 bindingWildcard
-    : UNDERSCORE
+    : '_'
     ;
 
 

@@ -355,7 +355,7 @@ import Names, Versioning;
  * because dialect identity belongs to dialects/dialects.g4.
  */
 dialectVersionDeclaration
-    : VERSION versionExpression SEMICOLON
+    : VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -374,7 +374,7 @@ dialectVersionDeclaration
  * The `VERSION` marker belongs to the dialect-version syntax.
  */
 dialectVersionConstraint
-    : VERSION versionExpression
+    : VERSION_KW versionExpression
     ;
 
 
@@ -514,7 +514,7 @@ dialectVersionMetadata
  * The actual `requires` declaration remains owned by the dialect grammar.
  */
 dialectVersionRequirement
-    : VERSION versionExpression SEMICOLON
+    : VERSION_KW versionExpression SEMICOLON
     ;
 
 

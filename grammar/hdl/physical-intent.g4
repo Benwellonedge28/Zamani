@@ -177,7 +177,7 @@ options {
 // --------------------------------------------------------------------------
 
 hdlPhysicalIntentDeclaration
-    : K_PHYSICAL K_INTENT identifier
+    : PHYSICAL INTENT identifier
       hdlPhysicalIntentBody
     ;
 
@@ -250,7 +250,7 @@ hdlPhysicalIntentAttributes
 // ============================================================================
 
 hdlPhysicalRequirement
-    : K_REQUIRES hdlPhysicalRequirementSubject SEMICOLON
+    : REQUIRES hdlPhysicalRequirementSubject SEMICOLON
     ;
 
 hdlPhysicalRequirementSubject
@@ -282,7 +282,7 @@ hdlPhysicalExpressionRequirement
 // ============================================================================
 
 hdlPhysicalResourceRequirement
-    : K_RESOURCE hdlExpression
+    : RESOURCE hdlExpression
     ;
 
 
@@ -301,11 +301,11 @@ hdlPhysicalResourceRequirement
 // ============================================================================
 
 hdlPhysicalCapability
-    : K_PROVIDES hdlCapabilityExpression SEMICOLON
+    : PROVIDES hdlCapabilityExpression SEMICOLON
     ;
 
 hdlPhysicalCapabilityRequirement
-    : K_CAPABILITY hdlCapabilityExpression
+    : CAPABILITY hdlCapabilityExpression
     ;
 
 hdlCapabilityExpression
@@ -337,7 +337,7 @@ hdlCapabilityExpression
 // ============================================================================
 
 hdlPhysicalTopologyRequirement
-    : K_TOPOLOGY hdlTopologyExpression
+    : TOPOLOGY hdlTopologyExpression
     ;
 
 hdlTopologyExpression
@@ -358,7 +358,7 @@ hdlTopologyExpression
 // ============================================================================
 
 hdlPhysicalTimingRequirement
-    : K_TIMING hdlTimingIntentExpression
+    : TIMING hdlTimingIntentExpression
     ;
 
 hdlTimingIntentExpression
@@ -387,7 +387,7 @@ hdlTimingIntentExpression
 // ============================================================================
 
 hdlPhysicalMemoryRequirement
-    : K_MEMORY hdlExpression
+    : MEMORY hdlExpression
     ;
 
 
@@ -396,7 +396,7 @@ hdlPhysicalMemoryRequirement
 // ============================================================================
 
 hdlPhysicalComputeRequirement
-    : K_COMPUTE hdlExpression
+    : COMPUTE hdlExpression
     ;
 
 
@@ -405,7 +405,7 @@ hdlPhysicalComputeRequirement
 // ============================================================================
 
 hdlPhysicalCommunicationRequirement
-    : K_COMMUNICATION hdlExpression
+    : COMMUNICATION hdlExpression
     ;
 
 
@@ -414,7 +414,7 @@ hdlPhysicalCommunicationRequirement
 // ============================================================================
 
 hdlPhysicalPowerRequirement
-    : K_POWER hdlExpression
+    : POWER hdlExpression
     ;
 
 
@@ -423,7 +423,7 @@ hdlPhysicalPowerRequirement
 // ============================================================================
 
 hdlPhysicalThermalRequirement
-    : K_THERMAL hdlExpression
+    : THERMAL hdlExpression
     ;
 
 
@@ -432,7 +432,7 @@ hdlPhysicalThermalRequirement
 // ============================================================================
 
 hdlPhysicalReliabilityRequirement
-    : K_RELIABILITY hdlExpression
+    : RELIABILITY hdlExpression
     ;
 
 
@@ -453,7 +453,7 @@ hdlPhysicalReliabilityRequirement
 // ============================================================================
 
 hdlPhysicalConstraint
-    : K_CONSTRAINT hdlExpression SEMICOLON
+    : CONSTRAINT hdlExpression SEMICOLON
     ;
 
 
@@ -472,7 +472,7 @@ hdlPhysicalConstraint
 // ============================================================================
 
 hdlPhysicalPreference
-    : K_PREFER hdlExpression SEMICOLON
+    : PREFER hdlExpression SEMICOLON
     ;
 
 
@@ -488,7 +488,7 @@ hdlPhysicalPreference
 // ============================================================================
 
 hdlPhysicalHint
-    : K_HINT hdlExpression SEMICOLON
+    : HINT hdlExpression SEMICOLON
     ;
 
 
@@ -519,7 +519,7 @@ hdlPhysicalHint
 // ============================================================================
 
 hdlPhysicalRealizationContract
-    : K_REALIZE hdlExpression SEMICOLON
+    : REALIZE hdlExpression SEMICOLON
     ;
 
 
@@ -566,12 +566,12 @@ hdlPhysicalResourceClause
     ;
 
 hdlPhysicalComparison
-    : EQUAL hdlExpression
+    : ASSIGN hdlExpression
     | NOT_EQUAL hdlExpression
-    | LT hdlExpression
-    | LE hdlExpression
-    | GT hdlExpression
-    | GE hdlExpression
+    | LESS hdlExpression
+    | LESS_EQUAL hdlExpression
+    | GREATER hdlExpression
+    | GREATER_EQUAL hdlExpression
     ;
 
 
@@ -595,7 +595,7 @@ hdlPhysicalComparison
 // ============================================================================
 
 hdlPhysicalLocalityExpression
-    : K_LOCALITY hdlExpression
+    : LOCALITY hdlExpression
     ;
 
 
@@ -604,7 +604,7 @@ hdlPhysicalLocalityExpression
 // ============================================================================
 
 hdlPhysicalBandwidthExpression
-    : K_BANDWIDTH hdlExpression
+    : BANDWIDTH hdlExpression
     ;
 
 
@@ -613,7 +613,7 @@ hdlPhysicalBandwidthExpression
 // ============================================================================
 
 hdlPhysicalLatencyExpression
-    : K_LATENCY hdlExpression
+    : LATENCY hdlExpression
     ;
 
 
@@ -622,7 +622,7 @@ hdlPhysicalLatencyExpression
 // ============================================================================
 
 hdlPhysicalPowerExpression
-    : K_POWER hdlExpression
+    : POWER hdlExpression
     ;
 
 
@@ -631,7 +631,7 @@ hdlPhysicalPowerExpression
 // ============================================================================
 
 hdlPhysicalThermalExpression
-    : K_THERMAL hdlExpression
+    : THERMAL hdlExpression
     ;
 
 
@@ -640,7 +640,7 @@ hdlPhysicalThermalExpression
 // ============================================================================
 
 hdlPhysicalReliabilityExpression
-    : K_RELIABILITY hdlExpression
+    : RELIABILITY hdlExpression
     ;
 
 

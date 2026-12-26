@@ -477,7 +477,7 @@ identityDeclaration
       IDENTITY
       qualifiedName
       identityBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -513,7 +513,7 @@ identityMember
 identityKindClause
     : KIND
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -530,7 +530,7 @@ identityKindClause
 identityAuthorityClause
     : AUTHORITY
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -549,7 +549,7 @@ identityAuthorityReference
 identityNamespaceClause
     : NAMESPACE
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -564,7 +564,7 @@ identityNamespaceClause
 identityScopeClause
     : SCOPE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -579,7 +579,7 @@ identityScopeClause
 identityAliasClause
     : ALIAS
       identityAliasValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -600,11 +600,11 @@ identityAliasValue
  */
 
 identityAttributeClause
-    : ATTRIBUTE
+    : ATTRIBUTE_KW
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -621,7 +621,7 @@ identityAttributeClause
 identityBindingReference
     : BINDING
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -638,7 +638,7 @@ identityBindingReference
 identityProvenanceClause
     : PROVENANCE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -662,7 +662,7 @@ identityProvenanceClause
 identityLifecycleClause
     : LIFECYCLE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -677,7 +677,7 @@ identityMetadataClause
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -714,7 +714,7 @@ principalDeclaration
       PRINCIPAL
       qualifiedName
       principalBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -746,7 +746,7 @@ principalMember
 principalIdentityClause
     : IDENTITY
       identityReference
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -761,7 +761,7 @@ principalIdentityClause
 principalKindClause
     : KIND
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -774,7 +774,7 @@ principalKindClause
 principalAuthorityClause
     : AUTHORITY
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -787,7 +787,7 @@ principalAuthorityClause
 principalScopeClause
     : SCOPE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -798,11 +798,11 @@ principalScopeClause
  */
 
 principalAttributeClause
-    : ATTRIBUTE
+    : ATTRIBUTE_KW
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -819,7 +819,7 @@ principalAttributeClause
 principalMembershipClause
     : MEMBER
       principalReference
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -843,7 +843,7 @@ principalReference
 principalBindingClause
     : BINDING
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -858,7 +858,7 @@ principalMetadataClause
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -879,7 +879,7 @@ principalGroupDeclaration
       GROUP
       qualifiedName
       principalGroupBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -902,30 +902,30 @@ principalGroupMember
 groupMemberClause
     : MEMBER
       principalReference
-      SEMI
+      SEMICOLON
     ;
 
 
 groupIdentityClause
     : IDENTITY
       identityReference
-      SEMI
+      SEMICOLON
     ;
 
 
 groupAttributeClause
-    : ATTRIBUTE
+    : ATTRIBUTE_KW
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
 groupScopeClause
     : SCOPE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -934,7 +934,7 @@ groupMetadataClause
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -962,7 +962,7 @@ identityBindingDeclaration
       BINDING
       qualifiedName
       identityBindingBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -988,51 +988,51 @@ identityBindingMember
 bindingIdentityClause
     : IDENTITY
       identityReference
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingAuthorityClause
     : AUTHORITY
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingSubjectClause
     : SUBJECT
       principalReference
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingNamespaceClause
     : NAMESPACE
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingMethodClause
     : METHOD
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingConditionClause
     : WHEN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
 bindingAttributeClause
-    : ATTRIBUTE
+    : ATTRIBUTE_KW
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1041,7 +1041,7 @@ bindingMetadataClause
       qualifiedName
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 

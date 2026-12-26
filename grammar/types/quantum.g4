@@ -456,7 +456,7 @@ quantumType
  *     - a vendor.
  */
 quantumPrimitiveType
-    : K_QUBIT
+    : QUBIT
     ;
 
 
@@ -478,8 +478,8 @@ quantumPrimitiveType
  *     - physical topology.
  */
 logicalQubitType
-    : K_LOGICAL
-      K_QUBIT
+    : LOGICAL
+      QUBIT
     ;
 
 
@@ -535,10 +535,10 @@ quantumCollectionElementType
  * become representable by source syntax.
  */
 quantumConstructorType
-    : K_QUANTUM
-      LESS_THAN
+    : QUANTUM
+      LESS
       quantumConstructorArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -597,7 +597,7 @@ quantumConstructorValueArgument
  * Namespace resolution is semantic.
  */
 quantumQualifiedType
-    : K_QUANTUM
+    : QUANTUM
       DOUBLE_COLON
       quantumQualifiedTypeName
     ;
@@ -702,7 +702,7 @@ quantumCardinalityMultiplicativeExpression
       (
           STAR quantumCardinalityUnaryExpression
         | SLASH quantumCardinalityUnaryExpression
-        | PERCENT quantumCardinalityUnaryExpression
+        | MODULO quantumCardinalityUnaryExpression
       )*
     ;
 
@@ -734,7 +734,7 @@ quantumCardinalityUnaryExpression
  *     module::parameter::N
  */
 quantumCardinalityPrimary
-    : INTEGER_LITERAL
+    : INTEGER
     | IDENTIFIER
     | quantumQualifiedCardinalityName
     | quantumCardinalityParenthesized

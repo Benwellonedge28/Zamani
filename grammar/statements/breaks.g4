@@ -773,5 +773,5 @@ options {
  * Contextual validity is checked by semantic analysis.
  */
 breakStatement
-    : K_BREAK SEMICOLON
+    : BREAK SEMICOLON
     ;

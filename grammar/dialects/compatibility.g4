@@ -526,7 +526,7 @@ compatibilitySubjectList
  */
 
 compatibilityVersionClause
-    : VERSION versionExpression
+    : VERSION_KW versionExpression
     ;
 
 
@@ -681,8 +681,8 @@ compatibilityValue
     | FLOAT
     | TRUE
     | FALSE
-    | NIL
-    | NULL
+    | NONE
+    | NONE
     | identifier
     | qualifiedName
     | compatibilityListValue

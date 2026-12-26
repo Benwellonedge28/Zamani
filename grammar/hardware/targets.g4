@@ -312,7 +312,7 @@ hardwareTargetDeclaration
     : hardwareTargetAnnotation*
       hardwareTargetVisibility?
       hardwareTargetModifier*
-      K_TARGET
+      TARGET
       IDENTIFIER
       hardwareTargetParameters?
       hardwareTargetExtends?
@@ -328,10 +328,10 @@ hardwareTargetDeclaration
  */
 
 hardwareTargetVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 
@@ -348,13 +348,13 @@ hardwareTargetVisibility
  */
 
 hardwareTargetModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -400,9 +400,9 @@ hardwareTargetAnnotationArguments
 
 hardwareTargetAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | QUANTUM_LITERAL
     | hardwareTargetQualifiedName
     | hardwareTargetExpression
@@ -431,14 +431,14 @@ hardwareTargetAnnotationArgument
  */
 
 hardwareTargetParameters
-    : LT
+    : LESS
       hardwareTargetParameter
       (
           COMMA
           hardwareTargetParameter
       )*
       COMMA?
-      GT
+      GREATER
     ;
 
 hardwareTargetParameter
@@ -476,7 +476,7 @@ hardwareTargetParameterBound
  */
 
 hardwareTargetExtends
-    : K_EXTENDS
+    : EXTENDS
       hardwareTargetQualifiedName
       (
           COMMA
@@ -552,7 +552,7 @@ hardwareTargetClause
  */
 
 hardwareTargetRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       hardwareTargetRequirementSubject
       SEMICOLON
     ;
@@ -577,7 +577,7 @@ hardwareTargetRequirementSubject
  */
 
 hardwareTargetConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareTargetConstraintSubject
       SEMICOLON
     ;
@@ -602,7 +602,7 @@ hardwareTargetConstraintSubject
  */
 
 hardwareTargetPreferenceClause
-    : K_PREFER
+    : PREFER
       hardwareTargetPreferenceSubject
       SEMICOLON
     ;
@@ -629,7 +629,7 @@ hardwareTargetPreferenceSubject
  */
 
 hardwareTargetHintClause
-    : K_HINT
+    : HINT
       hardwareTargetExpression
       SEMICOLON
     ;
@@ -652,7 +652,7 @@ hardwareTargetHintClause
  */
 
 hardwareTargetCapabilityClause
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareTargetCapabilityReference
       SEMICOLON
     ;
@@ -675,7 +675,7 @@ hardwareTargetCapabilityReference
  */
 
 hardwareTargetResourceClause
-    : K_RESOURCE
+    : RESOURCE
       hardwareTargetResourceSpecification
       SEMICOLON
     ;
@@ -704,7 +704,7 @@ hardwareTargetResourceReference
  */
 
 hardwareTargetPortabilityClause
-    : K_PORTABLE
+    : PORTABLE
       (
           ASSIGN
           hardwareTargetExpression
@@ -730,7 +730,7 @@ hardwareTargetPortabilityClause
  */
 
 hardwareTargetScalabilityClause
-    : K_SCALABILITY
+    : SCALABILITY
       ASSIGN
       hardwareTargetExpression
       SEMICOLON
@@ -744,7 +744,7 @@ hardwareTargetScalabilityClause
  */
 
 hardwareTargetPerformanceClause
-    : K_PERFORMANCE
+    : PERFORMANCE
       ASSIGN
       hardwareTargetExpression
       SEMICOLON
@@ -758,7 +758,7 @@ hardwareTargetPerformanceClause
  */
 
 hardwareTargetLatencyClause
-    : K_LATENCY
+    : LATENCY
       ASSIGN
       hardwareTargetExpression
       SEMICOLON
@@ -772,7 +772,7 @@ hardwareTargetLatencyClause
  */
 
 hardwareTargetEnergyClause
-    : K_ENERGY
+    : ENERGY
       ASSIGN
       hardwareTargetExpression
       SEMICOLON
@@ -786,7 +786,7 @@ hardwareTargetEnergyClause
  */
 
 hardwareTargetReliabilityClause
-    : K_RELIABILITY
+    : RELIABILITY
       ASSIGN
       hardwareTargetExpression
       SEMICOLON
@@ -1004,7 +1004,7 @@ hardwareTargetExpressionMultiplicative
           (
               STAR
             | SLASH
-            | PERCENT
+            | MODULO
             | AMPERSAND
           )
           hardwareTargetExpressionUnary
@@ -1026,9 +1026,9 @@ hardwareTargetExpressionPostfix
 
 hardwareTargetExpressionAtom
     : hardwareTargetQualifiedName
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
+    | INTEGER
+    | FLOAT
+    | STRING
     | QUANTUM_LITERAL
     | LPAREN
       hardwareTargetExpression
@@ -1044,9 +1044,9 @@ hardwareTargetExpressionAtom
 
 hardwareTargetValue
     : hardwareTargetQualifiedName
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
+    | INTEGER
+    | FLOAT
+    | STRING
     | QUANTUM_LITERAL
     | LPAREN
       hardwareTargetExpression

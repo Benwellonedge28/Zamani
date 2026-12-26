@@ -449,7 +449,7 @@ hdlMemoryDeclaration
  */
 
 hdlMemoryHeader
-    : K_MEMORY
+    : MEMORY
       identifier
       hdlMemoryGenericArguments?
       COLON
@@ -482,9 +482,9 @@ hdlMemoryHeader
  */
 
 hdlMemoryGenericArguments
-    : LESS_THAN
+    : LESS
       hdlMemoryGenericArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -645,9 +645,9 @@ hdlMemoryPortDeclaration
 
 
 hdlMemoryPortDirection
-    : K_INPUT
-    | K_OUTPUT
-    | K_INOUT
+    : INPUT
+    | OUTPUT
+    | INOUT
     ;
 
 

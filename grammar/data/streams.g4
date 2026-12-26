@@ -489,10 +489,10 @@ streamVisibility
  */
 
 streamTypeParameters
-    : LT
+    : LESS
       streamTypeParameter
       (COMMA streamTypeParameter)*
-      GT
+      GREATER
     ;
 
 streamTypeParameter
@@ -775,7 +775,7 @@ streamKeyList
  */
 
 streamPartitionDeclaration
-    : PARTITION
+    : PARTITION_KW
       BY
       streamPartitionKeyList
       streamPartitionStrategy?
@@ -788,7 +788,7 @@ streamPartitionKeyList
     ;
 
 streamPartitionStrategy
-    : USING
+    : USING_KW
       qualifiedName
       streamArgumentGroup?
     ;
@@ -826,8 +826,8 @@ streamOrderTerm
 streamOrderDirection
     : ASC
     | DESC
-    | ASCENDING
-    | DESCENDING
+    | ASCENDING_KW
+    | DESCENDING_KW
     ;
 
 streamNullOrdering
@@ -889,7 +889,7 @@ streamWatermarkOption
  */
 
 streamWindowDeclaration
-    : WINDOW
+    : WINDOW_KW
       streamWindowBinding?
       COLON
       qualifiedName
@@ -903,8 +903,8 @@ streamWindowBinding
     ;
 
 streamWindowOption
-    : ON expression
-    | PARTITION BY streamPartitionKeyList
+    : ON_KW expression
+    | PARTITION_KW BY streamPartitionKeyList
     | ORDER BY streamOrderList
     | POLICY qualifiedName streamArgumentGroup?
     | PROPERTY qualifiedName streamAssignment?

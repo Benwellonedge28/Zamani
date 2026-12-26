@@ -955,7 +955,7 @@ apiErrorSpecification
 * Compatibility analysis is downstream.
   */
   apiVersionClause
-  : VERSION
+  : VERSION_KW
   apiVersionValue
   SEMICOLON
   ;

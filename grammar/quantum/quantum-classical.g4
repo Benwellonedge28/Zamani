@@ -430,14 +430,18 @@ quantumClassicalConstruct
  */
 
 hybridComputationRegion
-    : K_HYBRID
+    : HYBRID
       LBRACE
-      hybridStatement*
+      quantumClassicalBodyStatement*
       RBRACE
     ;
 
 
-hybridStatement
+/*
+ * Renamed from hybridStatement, which hybrid/hybrid.g4 owns; this rule is the
+ * statement allowed inside a quantum-classical block body.
+ */
+quantumClassicalBodyStatement
     : quantumClassicalBoundaryStatement
     | statement
     ;
@@ -473,19 +477,19 @@ quantumClassicalBoundaryStatement
  */
 
 quantumInvocationFromClassical
-    : K_QUANTUM
-      K_CALL
+    : QUANTUM
+      CALL
       qualifiedName
       LPAREN
       argumentList?
       RPAREN
       quantumInvocationTarget?
-      SEMI
+      SEMICOLON
     ;
 
 
 quantumInvocationTarget
-    : K_RETURNING
+    : RETURNING
       expression
     ;
 
@@ -514,7 +518,7 @@ quantumResultBinding
     : quantumResultSource
       quantumResultBindingOperator
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -524,15 +528,15 @@ quantumResultBindingOperator
 
 
 quantumResultSource
-    : K_MEASURE
+    : MEASURE
       LPAREN
       quantumMeasurementInput
       RPAREN
-    | K_OBSERVE
+    | OBSERVE
       LPAREN
       expression
       RPAREN
-    | K_READ
+    | READ
       LPAREN
       expression
       RPAREN
@@ -557,11 +561,11 @@ quantumMeasurementInput
  */
 
 measurementResultReference
-    : K_MEASUREMENT
+    : MEASUREMENT
       LPAREN
       expression
       RPAREN
-    | K_RESULT
+    | RESULT
       LPAREN
       expression
       RPAREN
@@ -590,7 +594,7 @@ measurementResultReference
  */
 
 classicalControlOfQuantum
-    : K_IF
+    : IF
       classicalControlExpression
       quantumControlBlock
       quantumClassicalElseClause?
@@ -608,7 +612,7 @@ quantumControlBlock
 
 
 quantumClassicalElseClause
-    : K_ELSE
+    : ELSE
       quantumControlBlock
     ;
 
@@ -629,12 +633,12 @@ quantumClassicalElseClause
  */
 
 classicalControlledQuantumOperation
-    : K_WHEN
+    : WHEN
       classicalControlExpression
-      K_APPLY
+      APPLY
       quantumOperation
       quantumOperationTargetClause
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -651,12 +655,12 @@ classicalControlledQuantumOperation
  */
 
 measurementControlledQuantumOperation
-    : K_IF
+    : IF
       measurementResultReference
-      K_APPLY
+      APPLY
       quantumOperation
       quantumOperationTargetClause
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -681,7 +685,7 @@ quantumParameterBinding
       quantumParameterArgumentList?
       RPAREN
       quantumOperationTargetClause
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -713,12 +717,12 @@ hybridValueBinding
 
 
 hybridValueDeclaration
-    : K_LET
+    : LET
       IDENTIFIER
       hybridTypeAnnotation?
       ASSIGN
       hybridValueExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -726,7 +730,7 @@ hybridValueAssignment
     : IDENTIFIER
       ASSIGN
       hybridValueExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -766,7 +770,7 @@ quantumResult
 
 
 quantumMeasurementResult
-    : K_MEASURE
+    : MEASURE
       LPAREN
       quantumMeasurementInput
       RPAREN
@@ -774,7 +778,7 @@ quantumMeasurementResult
 
 
 quantumObservationResult
-    : K_OBSERVE
+    : OBSERVE
       LPAREN
       expression
       RPAREN
@@ -782,7 +786,7 @@ quantumObservationResult
 
 
 quantumExecutionResult
-    : K_RESULT
+    : RESULT
       LPAREN
       expression
       RPAREN
@@ -807,10 +811,10 @@ quantumExecutionResult
  */
 
 quantumClassicalConversion
-    : K_CONVERT
+    : CONVERT
       LPAREN
       quantumClassicalConversionSource
-      K_TO
+      TO_KW
       typeExpression
       RPAREN
     ;
@@ -834,7 +838,7 @@ quantumClassicalConversionSource
  */
 
 classicalToQuantumValue
-    : K_FROM
+    : FROM
       expression
     ;
 
@@ -868,8 +872,8 @@ classicalValueArgumentList
  */
 
 quantumToClassicalValue
-    : K_TO
-      K_CLASSICAL
+    : TO_KW
+      CLASSICAL
       LPAREN
       quantumResult
       RPAREN
@@ -918,7 +922,7 @@ conditionalQuantumOperation
 
 
 quantumConditionClause
-    : K_WHEN
+    : WHEN
       expression
     ;
 
@@ -937,7 +941,7 @@ parameterizedQuantumOperation
     : quantumOperationExpression
       quantumClassicalParameterClause?
       quantumOperationTargetClause
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -962,12 +966,12 @@ quantumClassicalParameterClause
  */
 
 classicalLoopWithQuantumBody
-    : K_FOR
+    : FOR
       IDENTIFIER
-      K_IN
+      IN
       expression
       quantumClassicalLoopBody
-    | K_WHILE
+    | WHILE
       expression
       quantumClassicalLoopBody
     ;
@@ -989,13 +993,13 @@ quantumClassicalLoopBody
  */
 
 quantumResultReduction
-    : K_REDUCE
+    : REDUCE
       IDENTIFIER
-      K_IN
+      IN
       quantumResultExpression
-      K_WITH
+      WITH
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1065,9 +1069,9 @@ quantumComputationFromClassical
  */
 
 quantumClassicalSynchronization
-    : K_SYNCHRONIZE
+    : SYNCHRONIZE
       hybridSynchronizationTarget?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1088,9 +1092,9 @@ hybridSynchronizationTarget
  */
 
 waitForQuantumResult
-    : K_AWAIT
+    : AWAIT
       quantumResultExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1104,14 +1108,14 @@ waitForQuantumResult
  */
 
 asyncQuantumInvocation
-    : K_ASYNC
-      K_QUANTUM
-      K_CALL
+    : ASYNC
+      QUANTUM
+      CALL
       qualifiedName
       LPAREN
       argumentList?
       RPAREN
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1127,7 +1131,7 @@ asyncQuantumInvocation
  */
 
 quantumFutureExpression
-    : K_FUTURE
+    : FUTURE
       LPAREN
       quantumInvocationExpression
       RPAREN
@@ -1135,8 +1139,8 @@ quantumFutureExpression
 
 
 quantumInvocationExpression
-    : K_QUANTUM
-      K_CALL
+    : QUANTUM
+      CALL
       qualifiedName
       LPAREN
       argumentList?
@@ -1156,7 +1160,7 @@ quantumInvocationExpression
  */
 
 quantumResultCollection
-    : K_COLLECT
+    : COLLECT_KW
       LPAREN
       quantumResultExpression
       RPAREN
@@ -1181,9 +1185,9 @@ quantumResultCollection
  */
 
 hybridRequirement
-    : K_REQUIRES
+    : REQUIRES
       hybridRequirementExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1198,9 +1202,9 @@ hybridRequirementExpression
  */
 
 hybridCapability
-    : K_CAPABILITY
+    : CAPABILITY
       hybridCapabilityExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1221,10 +1225,10 @@ hybridCapabilityExpression
  */
 
 hybridResourceRequirement
-    : K_REQUIRES
-      K_RESOURCE
+    : REQUIRES
+      RESOURCE
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1240,9 +1244,9 @@ hybridResourceRequirement
  */
 
 hybridConstraint
-    : K_CONSTRAINT
+    : CONSTRAINT
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1258,9 +1262,9 @@ hybridConstraint
  */
 
 hybridPreference
-    : K_PREFER
+    : PREFER
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1274,9 +1278,9 @@ hybridPreference
  */
 
 hybridHint
-    : K_HINT
+    : HINT
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1290,11 +1294,11 @@ hybridHint
  */
 
 quantumClassicalFeedback
-    : K_FEEDBACK
+    : FEEDBACK
       expression
-      K_TO
+      TO_KW
       quantumFeedbackTarget
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1317,9 +1321,9 @@ quantumFeedbackTarget
  */
 
 hybridIteration
-    : K_ITERATE
+    : ITERATE
       expression
-      K_WITH
+      WITH
       hybridIterationBody
     ;
 
@@ -1341,11 +1345,11 @@ hybridIterationBody
  */
 
 quantumParameterUpdate
-    : K_UPDATE
+    : UPDATE
       expression
-      K_FROM
+      FROM
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1359,7 +1363,7 @@ quantumParameterUpdate
  */
 
 measurementDrivenQuantumRegion
-    : K_ON
+    : ON_KW
       measurementResultReference
       quantumControlBlock
     ;
@@ -1376,9 +1380,9 @@ measurementDrivenQuantumRegion
  */
 
 quantumPostProcessingRegion
-    : K_POSTPROCESS
+    : POSTPROCESS
       quantumResultExpression
-      K_WITH
+      WITH
       block
     ;
 
@@ -1395,7 +1399,7 @@ quantumPostProcessingRegion
  */
 
 hybridPipeline
-    : K_PIPELINE
+    : PIPELINE
       LBRACE
       hybridPipelineStage*
       RBRACE
@@ -1404,7 +1408,7 @@ hybridPipeline
 
 hybridPipelineStage
     : expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1418,14 +1422,14 @@ hybridPipelineStage
  */
 
 hybridStageTransition
-    : K_CLASSICAL
-      K_TO
-      K_QUANTUM
-      SEMI
-    | K_QUANTUM
-      K_TO
-      K_CLASSICAL
-      SEMI
+    : CLASSICAL
+      TO_KW
+      QUANTUM
+      SEMICOLON
+    | QUANTUM
+      TO_KW
+      CLASSICAL
+      SEMICOLON
     ;
 
 
@@ -1467,8 +1471,8 @@ hybridDomainAnnotationValue
  */
 
 hybridEffectBoundary
-    : K_WITH
-      K_EFFECTS
+    : WITH
+      EFFECTS
       LBRACE
       hybridEffectName
       (COMMA hybridEffectName)*
@@ -1549,7 +1553,7 @@ quantumResultCondition
 
 quantumConditionalExecution
     : quantumResultCondition
-      K_THEN
+      THEN
       quantumControlBlock
     ;
 
@@ -1564,9 +1568,9 @@ quantumConditionalExecution
  */
 
 hybridAssertion
-    : K_ASSERT
+    : ASSERT
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1582,7 +1586,7 @@ hybridAssertion
  */
 
 hybridTryRegion
-    : K_TRY
+    : TRY
       block
       hybridCatchClause*
       hybridFinallyClause?
@@ -1590,7 +1594,7 @@ hybridTryRegion
 
 
 hybridCatchClause
-    : K_CATCH
+    : CATCH
       LPAREN
       IDENTIFIER
       hybridTypeAnnotation?
@@ -1600,7 +1604,7 @@ hybridCatchClause
 
 
 hybridFinallyClause
-    : K_FINALLY
+    : FINALLY
       block
     ;
 
@@ -1617,9 +1621,9 @@ hybridFinallyClause
  */
 
 hybridReturn
-    : K_RETURN
+    : RETURN
       hybridReturnExpression?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1658,5 +1662,5 @@ hybridDomainValue
 
 hybridExtensionStatement
     : expression
-      SEMI
+      SEMICOLON
     ;

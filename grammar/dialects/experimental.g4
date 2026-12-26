@@ -471,7 +471,7 @@ experimentalDialectReference
  * Version structure is delegated to core/versioning.g4.
  */
 experimentalDialectVersion
-    : VERSION versionExpression SEMICOLON
+    : VERSION_KW versionExpression SEMICOLON
     ;
 
 
@@ -811,12 +811,12 @@ experimentalDialectPredicatePrimary
     ;
 
 experimentalDialectComparisonOperator
-    : EQ
-    | NEQ
-    | LT
-    | LTE
-    | GT
-    | GTE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 
@@ -832,8 +832,8 @@ experimentalDialectValue
     | FLOAT
     | TRUE
     | FALSE
-    | NIL
-    | NULL
+    | NONE
+    | NONE
     | experimentalDialectListValue
     | experimentalDialectMapValue
     ;

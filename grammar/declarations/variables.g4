@@ -228,7 +228,7 @@ variableInitializer
  * without duplicating variable syntax.
  */
 declarationTerminator
-    : SEMI
+    : SEMICOLON
     ;
 
 

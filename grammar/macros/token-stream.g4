@@ -708,7 +708,7 @@ parenthesizedTokenTree
     ;
 
 bracketedTokenTree
-    : LBRACK tokenTreeElement* RBRACK
+    : LBRACKET tokenTreeElement* RBRACKET
     ;
 
 bracedTokenTree
@@ -728,5 +728,5 @@ bracedTokenTree
  * introducing duplicate token definitions here.
  */
 tokenTreeLeaf
-    : ~(LPAREN | RPAREN | LBRACK | RBRACK | LBRACE | RBRACE)
+    : ~(LPAREN | RPAREN | LBRACKET | RBRACKET | LBRACE | RBRACE)
     ;

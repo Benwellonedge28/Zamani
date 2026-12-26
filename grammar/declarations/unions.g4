@@ -607,10 +607,10 @@ options {
 unionDeclaration
     : declarationModifiers
       attribute*
-      K_UNION
+      UNION
       identifier
       genericParameterList?
-      EQUAL
+      ASSIGN
       unionVariantList
       SEMICOLON
     ;

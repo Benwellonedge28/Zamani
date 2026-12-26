@@ -559,7 +559,7 @@ comprehensionBody
     : expression
       comprehensionClauses
     | comprehensionClauses
-      K_YIELD
+      YIELD
       expression
     ;
 
@@ -573,7 +573,7 @@ setComprehensionBody
     : expression
       comprehensionClauses
     | comprehensionClauses
-      K_YIELD
+      YIELD
       expression
     ;
 
@@ -587,7 +587,7 @@ mapComprehensionBody
     : mapComprehensionResult
       comprehensionClauses
     | comprehensionClauses
-      K_YIELD
+      YIELD
       mapComprehensionResult
     ;
 
@@ -599,7 +599,7 @@ generatorComprehensionBody
     : expression
       comprehensionClauses
     | comprehensionClauses
-      K_YIELD
+      YIELD
       expression
     ;
 
@@ -680,9 +680,9 @@ comprehensionClause
  * iteration protocol.
  */
 comprehensionGenerator
-    : K_FOR
+    : FOR
       comprehensionPattern
-      K_IN
+      IN
       expression
       comprehensionGeneratorModifier*
     ;
@@ -708,7 +708,7 @@ comprehensionGeneratorModifier
  * subsystem.
  */
 comprehensionAsyncModifier
-    : K_AWAIT
+    : AWAIT
     ;
 
 
@@ -728,7 +728,7 @@ comprehensionAsyncModifier
  * The compiler/runtime determines the legal execution strategy.
  */
 comprehensionParallelModifier
-    : K_PARALLEL
+    : PARALLEL
     ;
 
 
@@ -751,9 +751,9 @@ comprehensionParallelModifier
  * remains semantically distinct at the AST level if desired.
  */
 comprehensionFilter
-    : K_IF
+    : IF
       expression
-    | K_WHEN
+    | WHEN
       expression
     ;
 

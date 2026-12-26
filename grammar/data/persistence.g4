@@ -395,11 +395,11 @@ persistenceTarget
     ;
 
 persistenceTargetClause
-    : TO persistenceTarget
+    : TO_KW persistenceTarget
     ;
 
 persistenceDestinationClause
-    : INTO persistenceTarget
+    : INTO_KW persistenceTarget
     ;
 
 /*
@@ -450,7 +450,7 @@ persistenceSchemaReference
  */
 
 persistenceVersionClause
-    : VERSION persistenceVersion
+    : VERSION_KW persistenceVersion
     | AT persistenceVersion
     ;
 
@@ -469,7 +469,7 @@ checkpointSourceClause
     ;
 
 checkpointTargetClause
-    : TO persistenceTarget
+    : TO_KW persistenceTarget
     ;
 
 checkpointIdentityClause
@@ -496,8 +496,8 @@ persistenceScope
  */
 
 persistenceMigrationClause
-    : TO persistenceMigrationTarget
-    | FROM persistenceMigrationTarget TO persistenceMigrationTarget
+    : TO_KW persistenceMigrationTarget
+    | FROM persistenceMigrationTarget TO_KW persistenceMigrationTarget
     ;
 
 persistenceMigrationTarget
@@ -620,7 +620,7 @@ persistenceOption
 
 persistenceOptionAssignment
     : ASSIGN expression
-    | EQUALS expression
+    | ASSIGN expression
     ;
 
 /*

@@ -748,7 +748,7 @@ checkpointForClause
 ;
 
 checkpointDestinationClause
-: INTO expression
+: INTO_KW expression
 ;
 
 /*
@@ -1042,7 +1042,7 @@ checkpointIntegrityValue
   */
 
 checkpointCompatibilityClause
-: COMPATIBILITY checkpointCompatibility
+: COMPATIBILITY_KW checkpointCompatibility
 ;
 
 checkpointCompatibility
@@ -1338,7 +1338,7 @@ checkpointArtifactClause
   */
 
 checkpointVersionClause
-: VERSION expression
+: VERSION_KW expression
 ;
 
 /*
@@ -1546,7 +1546,7 @@ checkpointDeadlineClause
   */
 
 checkpointWindowClause
-: WINDOW expression
+: WINDOW_KW expression
 ;
 
 /*

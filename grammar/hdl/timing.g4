@@ -436,9 +436,9 @@ hdlTimingComparisonOperator
     : ASSIGN
     | EQUAL_EQUAL
     | NOT_EQUAL
-    | LESS_THAN
+    | LESS
     | LESS_EQUAL
-    | GREATER_THAN
+    | GREATER
     | GREATER_EQUAL
     ;
 
@@ -532,7 +532,7 @@ hdlTimingHint
 hdlTimingRelation
     : RELATION
       hdlQualifiedName
-      TO
+      TO_KW
       hdlQualifiedName
       hdlTimingRelationBody
       SEMICOLON?
@@ -563,7 +563,7 @@ hdlTimingRelationBody
  */
 
 hdlTimingWindow
-    : WINDOW
+    : WINDOW_KW
       identifier
       hdlTimingBody
       SEMICOLON?

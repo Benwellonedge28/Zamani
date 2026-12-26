@@ -709,11 +709,11 @@ distributedPlacementKeyword
  * No finite parameter count is encoded.
  */
 distributedPlacementGenericParameters
-    : LESS_THAN
+    : LESS
       distributedPlacementGenericParameter
       (COMMA distributedPlacementGenericParameter)*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 

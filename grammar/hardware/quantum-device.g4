@@ -366,8 +366,8 @@ options {
  */
 hardwareQuantumDeviceDecl
     : hardwareQuantumDeviceModifiers?
-      K_QUANTUM
-      K_DEVICE
+      QUANTUM
+      DEVICE
       hardwareQuantumDeviceKind?
       identifier
       hardwareQuantumDeviceParameterClause?
@@ -390,17 +390,17 @@ hardwareQuantumDeviceModifiers
     ;
 
 hardwareQuantumDeviceModifier
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
-    | K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
+    | STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -438,13 +438,13 @@ hardwareQuantumDeviceKind
  * This is source-level parameterization, not a hardware allocation mechanism.
  */
 hardwareQuantumDeviceParameterClause
-    : LT
+    : LESS
       hardwareQuantumDeviceParameter
       (
           COMMA
           hardwareQuantumDeviceParameter
       )*
-      GT
+      GREATER
     ;
 
 hardwareQuantumDeviceParameter
@@ -469,7 +469,7 @@ hardwareQuantumDeviceParameter
  * They do not allocate resources.
  */
 hardwareQuantumDeviceRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       LBRACE
       hardwareQuantumDeviceRequirement*
       RBRACE
@@ -489,7 +489,7 @@ hardwareQuantumDeviceRequirement
  * Capability names remain open and namespaced.
  */
 hardwareQuantumCapabilityRequirement
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       SEMICOLON
     ;
@@ -510,7 +510,7 @@ hardwareQuantumCapabilityRequirement
  * No physical allocation is implied.
  */
 hardwareQuantumResourceRequirement
-    : K_RESOURCE
+    : RESOURCE
       qualifiedName
       hardwareQuantumComparison?
       expression
@@ -522,8 +522,8 @@ hardwareQuantumComparison
     | NOT_EQUAL
     | LESS_EQUAL
     | GREATER_EQUAL
-    | LT
-    | GT
+    | LESS
+    | GREATER
     ;
 
 
@@ -552,14 +552,14 @@ hardwareQuantumPropertyRequirement
  * It does not claim that the current runtime has discovered such a device.
  */
 hardwareQuantumDeviceProvisionClause
-    : K_PROVIDES
+    : PROVIDES
       LBRACE
       hardwareQuantumProvision*
       RBRACE
     ;
 
 hardwareQuantumProvision
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       hardwareQuantumValueClause?
       SEMICOLON
@@ -683,7 +683,7 @@ hardwareQuantumDeviceAnnotation
  * Generic resource semantics remain owned by grammar/resources/.
  */
 hardwareQuantumResourceDeclaration
-    : K_RESOURCE
+    : RESOURCE
       identifier?
       hardwareQuantumResourceBody
     ;
@@ -708,7 +708,7 @@ hardwareQuantumResourceProperty
  */
 
 hardwareQuantumCapabilityDeclaration
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       hardwareQuantumCapabilityBody?
       SEMICOLON?
@@ -756,7 +756,7 @@ hardwareQuantumCapabilityProperty
  * canonical quantum semantic model and quantum::ir.
  */
 hardwareQuantumOperationCapabilityDeclaration
-    : K_OPERATION
+    : OPERATION
       qualifiedName
       hardwareQuantumOperationCapabilityBody
     ;
@@ -768,42 +768,42 @@ hardwareQuantumOperationCapabilityBody
     ;
 
 hardwareQuantumOperationCapabilityProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       expression
       SEMICOLON
 
-    | K_ARITY
+    | ARITY
       ASSIGN
       expression
       SEMICOLON
 
-    | K_PARAMETER
+    | PARAMETER
       ASSIGN
       expression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       expression
       SEMICOLON
 
-    | K_DURATION
+    | DURATION
       ASSIGN
       expression
       SEMICOLON
 
-    | K_FIDELITY
+    | FIDELITY
       ASSIGN
       expression
       SEMICOLON
 
-    | K_ERROR
+    | ERROR
       ASSIGN
       expression
       SEMICOLON
 
-    | K_PRECISION
+    | PRECISION
       ASSIGN
       expression
       SEMICOLON
@@ -824,7 +824,7 @@ hardwareQuantumOperationCapabilityProperty
  * It does NOT allocate qubits.
  */
 hardwareQuantumQubitCapabilityDeclaration
-    : K_QUBIT
+    : QUBIT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -836,8 +836,8 @@ hardwareQuantumQubitCapabilityDeclaration
  */
 
 hardwareQuantumLogicalQubitCapabilityDeclaration
-    : K_LOGICAL
-      K_QUBIT
+    : LOGICAL
+      QUBIT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -852,8 +852,8 @@ hardwareQuantumLogicalQubitCapabilityDeclaration
  * They do not enumerate physical qubit IDs.
  */
 hardwareQuantumPhysicalQubitCapabilityDeclaration
-    : K_PHYSICAL
-      K_QUBIT
+    : PHYSICAL
+      QUBIT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -865,7 +865,7 @@ hardwareQuantumPhysicalQubitCapabilityDeclaration
  */
 
 hardwareQuantumMeasurementCapabilityDeclaration
-    : K_MEASUREMENT
+    : MEASUREMENT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -877,7 +877,7 @@ hardwareQuantumMeasurementCapabilityDeclaration
  */
 
 hardwareQuantumResetCapabilityDeclaration
-    : K_RESET
+    : RESET
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -889,8 +889,8 @@ hardwareQuantumResetCapabilityDeclaration
  */
 
 hardwareQuantumDynamicCircuitCapabilityDeclaration
-    : K_DYNAMIC
-      K_CIRCUIT
+    : DYNAMIC
+      CIRCUIT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -910,8 +910,8 @@ hardwareQuantumDynamicCircuitCapabilityDeclaration
  *     another dynamic-circuit capability
  */
 hardwareQuantumMidCircuitCapabilityDeclaration
-    : K_MID
-      K_CIRCUIT
+    : MID
+      CIRCUIT
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -927,8 +927,8 @@ hardwareQuantumMidCircuitCapabilityDeclaration
  * It does not redefine Zamani classical syntax.
  */
 hardwareQuantumClassicalControlCapabilityDeclaration
-    : K_CLASSICAL
-      K_CONTROL
+    : CLASSICAL
+      CONTROL
       identifier?
       hardwareQuantumCapabilityBody
     ;
@@ -949,7 +949,7 @@ hardwareQuantumClassicalControlCapabilityDeclaration
  * This rule therefore does not enumerate physical edges.
  */
 hardwareQuantumConnectivityDeclaration
-    : K_CONNECTIVITY
+    : CONNECTIVITY
       identifier?
       hardwareQuantumConnectivityBody
     ;
@@ -977,7 +977,7 @@ hardwareQuantumConnectivityProperty
  * No universal hardware clock or timing resolution is assumed.
  */
 hardwareQuantumTimingDeclaration
-    : K_TIMING
+    : TIMING
       identifier?
       hardwareQuantumTimingBody
     ;
@@ -989,37 +989,37 @@ hardwareQuantumTimingBody
     ;
 
 hardwareQuantumTimingProperty
-    : K_LATENCY
+    : LATENCY
       ASSIGN
       expression
       SEMICOLON
 
-    | K_DURATION
+    | DURATION
       ASSIGN
       expression
       SEMICOLON
 
-    | K_PERIOD
+    | PERIOD
       ASSIGN
       expression
       SEMICOLON
 
-    | K_FREQUENCY
+    | FREQUENCY
       ASSIGN
       expression
       SEMICOLON
 
-    | K_DEADLINE
+    | DEADLINE
       ASSIGN
       expression
       SEMICOLON
 
-    | K_SETUP
+    | SETUP
       ASSIGN
       expression
       SEMICOLON
 
-    | K_HOLD
+    | HOLD
       ASSIGN
       expression
       SEMICOLON
@@ -1047,13 +1047,13 @@ hardwareQuantumTimingProperty
  * The meaning is resolved semantically.
  */
 hardwareQuantumQualityDeclaration
-    : K_FIDELITY
+    : FIDELITY
       identifier?
       hardwareQuantumQualityBody
-    | K_ERROR
+    | ERROR
       identifier?
       hardwareQuantumQualityBody
-    | K_PRECISION
+    | PRECISION
       identifier?
       hardwareQuantumQualityBody
     ;
@@ -1081,7 +1081,7 @@ hardwareQuantumQualityProperty
  * This does NOT define a physical memory architecture.
  */
 hardwareQuantumMemoryDeclaration
-    : K_MEMORY
+    : MEMORY
       identifier?
       hardwareQuantumMemoryBody
     ;
@@ -1109,7 +1109,7 @@ hardwareQuantumMemoryProperty
  * Provider-specific APIs remain outside this grammar.
  */
 hardwareQuantumInterfaceDeclaration
-    : K_INTERFACE
+    : INTERFACE
       identifier
       hardwareQuantumInterfaceBody
     ;
@@ -1121,11 +1121,11 @@ hardwareQuantumInterfaceBody
     ;
 
 hardwareQuantumInterfaceItem
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       SEMICOLON
 
-    | K_REQUIRE
+    | REQUIRE
       qualifiedName
       SEMICOLON
 
@@ -1146,7 +1146,7 @@ hardwareQuantumInterfaceItem
  * declarations remain composable.
  */
 hardwareQuantumRequirementDeclaration
-    : K_REQUIRE
+    : REQUIRE
       identifier?
       hardwareQuantumRequirementBody
     ;
@@ -1158,11 +1158,11 @@ hardwareQuantumRequirementBody
     ;
 
 hardwareQuantumRequirementItem
-    : K_CAPABILITY
+    : CAPABILITY
       qualifiedName
       SEMICOLON
 
-    | K_RESOURCE
+    | RESOURCE
       qualifiedName
       hardwareQuantumComparison?
       expression
@@ -1181,7 +1181,7 @@ hardwareQuantumRequirementItem
  */
 
 hardwareQuantumConstraintDeclaration
-    : K_CONSTRAINT
+    : CONSTRAINT
       identifier?
       hardwareQuantumConstraintBody
     ;
@@ -1198,7 +1198,7 @@ hardwareQuantumConstraintItem
       expression
       SEMICOLON
 
-    | K_NOT
+    | NOT
       expression
       SEMICOLON
     ;
@@ -1213,7 +1213,7 @@ hardwareQuantumConstraintItem
  * They MUST NOT be interpreted as mandatory physical placement.
  */
 hardwareQuantumPreferenceDeclaration
-    : K_PREFER
+    : PREFER
       hardwareQuantumPreferenceBody
     ;
 
@@ -1243,7 +1243,7 @@ hardwareQuantumPreferenceItem
  * It does not perform physical device selection.
  */
 hardwareQuantumTargetReferenceDeclaration
-    : K_TARGET
+    : TARGET
       qualifiedName
       SEMICOLON
     ;
@@ -1274,7 +1274,7 @@ hardwareQuantumPropertyDeclaration
  * validation and dialect compatibility.
  */
 hardwareQuantumExtensionDeclaration
-    : K_EXTEND
+    : EXTEND
       qualifiedName
       hardwareQuantumExtensionBody
     ;
@@ -1377,8 +1377,8 @@ relationalExpression
           (
               LESS_EQUAL
             | GREATER_EQUAL
-            | LT
-            | GT
+            | LESS
+            | GREATER
           )
           additiveExpression
       )*
@@ -1401,7 +1401,7 @@ multiplicativeExpression
           (
               STAR
             | SLASH
-            | PERCENT
+            | MODULO
           )
           unaryExpression
       )*
@@ -1411,7 +1411,7 @@ unaryExpression
     : (
           PLUS
         | MINUS
-        | EXCLAMATION
+        | '!'
       )
       unaryExpression
     | primaryExpression
@@ -1419,11 +1419,11 @@ unaryExpression
 
 primaryExpression
     : identifier
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | K_TRUE
-    | K_FALSE
+    | INTEGER
+    | FLOAT
+    | STRING
+    | TRUE
+    | FALSE
     | LPAREN
       expression
       RPAREN

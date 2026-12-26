@@ -483,12 +483,12 @@ serializationStatement
     ;
 
 serializationDestinationClause
-    : TO
+    : TO_KW
       expression
     ;
 
 serializationFormatClause
-    : USING
+    : USING_KW
       serializationFormatReference
     ;
 
@@ -557,9 +557,9 @@ serializationExpression
     ;
 
 serializationExpressionFormatClause
-    : USING
+    : USING_KW
       serializationFormatReference
-    | TO
+    | TO_KW
       serializationFormatReference
     ;
 
@@ -709,7 +709,7 @@ serializationTypeOption
  */
 
 serializationVersionOption
-    : VERSION
+    : VERSION_KW
       ASSIGN
       expression
     ;
@@ -738,7 +738,7 @@ serializationSchemaVersionOption
  */
 
 serializationCompatibilityOption
-    : COMPATIBILITY
+    : COMPATIBILITY_KW
       ASSIGN
       serializationPolicyReference
     ;
@@ -1108,10 +1108,10 @@ serializationContractDeclaration
     ;
 
 serializationContractTypeParameters
-    : LESS_THAN
+    : LESS
       serializationTypeParameter
       (COMMA serializationTypeParameter)*
-      GREATER_THAN
+      GREATER
     ;
 
 serializationTypeParameter
@@ -1205,7 +1205,7 @@ serializationContractType
  */
 
 serializationContractVersion
-    : VERSION
+    : VERSION_KW
       ASSIGN
       expression
       SEMICOLON
@@ -1225,7 +1225,7 @@ serializationContractSchemaVersion
  */
 
 serializationContractCompatibility
-    : COMPATIBILITY
+    : COMPATIBILITY_KW
       ASSIGN
       serializationPolicyReference
       SEMICOLON

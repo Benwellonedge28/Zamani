@@ -314,14 +314,14 @@ typeAliasDeclaration
  */
 
 typeAliasGenericParameters
-    : LESS_THAN
+    : LESS
       typeAliasGenericParameter
       (
           COMMA
           typeAliasGenericParameter
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 

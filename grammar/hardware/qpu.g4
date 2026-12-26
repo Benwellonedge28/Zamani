@@ -233,7 +233,7 @@ qpuDeclaration
     : qpuAnnotation*
       qpuVisibility?
       qpuModifier*
-      K_QPU
+      QPU
       IDENTIFIER
       qpuGenericParameters?
       qpuRequirementClause?
@@ -249,20 +249,20 @@ qpuDeclaration
 // ============================================================================
 
 qpuVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 qpuModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -294,9 +294,9 @@ qpuAnnotationArguments
 
 qpuAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | qpuQualifiedName
     | qpuExpression
     ;
@@ -314,13 +314,13 @@ qpuAnnotationArgument
 //
 
 qpuGenericParameters
-    : LT
+    : LESS
       qpuGenericParameter
       (
           COMMA
           qpuGenericParameter
       )*
-      GT
+      GREATER
     ;
 
 qpuGenericParameter
@@ -397,7 +397,7 @@ qpuItem
 //
 
 qpuQuantumModelDecl
-    : K_QUANTUM
+    : QUANTUM
       IDENTIFIER?
       qpuAssignmentBody
     ;
@@ -421,21 +421,21 @@ qpuQuantumModelDecl
 //
 
 qpuQubitResourceDecl
-    : K_QUBIT
+    : QUBIT
       IDENTIFIER?
       qpuResourceBody
     ;
 
 qpuLogicalQubitDecl
-    : K_LOGICAL
-      K_QUBIT
+    : LOGICAL
+      QUBIT
       IDENTIFIER?
       qpuResourceBody
     ;
 
 qpuPhysicalQubitCapabilityDecl
-    : K_PHYSICAL
-      K_QUBIT
+    : PHYSICAL
+      QUBIT
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -453,7 +453,7 @@ qpuPhysicalQubitCapabilityDecl
 //
 
 qpuOperationCapabilityDecl
-    : K_OPERATION
+    : OPERATION
       IDENTIFIER?
       qpuOperationBody
     ;
@@ -465,37 +465,37 @@ qpuOperationBody
     ;
 
 qpuOperationProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
 
-    | K_COUNT
+    | COUNT_KW
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_DURATION
+    | DURATION
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_FIDELITY
+    | FIDELITY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_ERROR
+    | ERROR
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_PRECISION
+    | PRECISION
       ASSIGN
       qpuExpression
       SEMICOLON
@@ -515,7 +515,7 @@ qpuOperationProperty
 //
 
 qpuGateSetDecl
-    : K_GATE
+    : GATE
       IDENTIFIER?
       qpuGateSetBody
     ;
@@ -541,7 +541,7 @@ qpuGateSetItem
 // ============================================================================
 
 qpuMeasurementCapabilityDecl
-    : K_MEASUREMENT
+    : MEASUREMENT
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -552,7 +552,7 @@ qpuMeasurementCapabilityDecl
 // ============================================================================
 
 qpuResetCapabilityDecl
-    : K_RESET
+    : RESET
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -568,15 +568,15 @@ qpuResetCapabilityDecl
 //
 
 qpuDynamicCircuitDecl
-    : K_DYNAMIC
-      K_CIRCUIT
+    : DYNAMIC
+      CIRCUIT
       IDENTIFIER?
       qpuCapabilityBody
     ;
 
 qpuMidCircuitDecl
-    : K_MID
-      K_CIRCUIT
+    : MID
+      CIRCUIT
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -591,8 +591,8 @@ qpuMidCircuitDecl
 //
 
 qpuClassicalControlDecl
-    : K_CLASSICAL
-      K_CONTROL
+    : CLASSICAL
+      CONTROL
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -603,8 +603,8 @@ qpuClassicalControlDecl
 // ============================================================================
 
 qpuParameterizationDecl
-    : K_PARAMETERIZED
-      K_OPERATION
+    : PARAMETERIZED
+      OPERATION
       IDENTIFIER?
       qpuParameterizationBody
     ;
@@ -616,22 +616,22 @@ qpuParameterizationBody
     ;
 
 qpuParameterizationProperty
-    : K_PARAMETER
+    : PARAMETER
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_PRECISION
+    | PRECISION
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_RANGE
+    | RANGE_KW
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
@@ -659,7 +659,7 @@ qpuParameterizationProperty
 //
 
 qpuConnectivityDecl
-    : K_CONNECTIVITY
+    : CONNECTIVITY
       IDENTIFIER?
       qpuAssignmentBody
     ;
@@ -675,7 +675,7 @@ qpuConnectivityDecl
 //
 
 qpuTimingDecl
-    : K_TIMING
+    : TIMING
       IDENTIFIER?
       qpuTimingBody
     ;
@@ -687,37 +687,37 @@ qpuTimingBody
     ;
 
 qpuTimingProperty
-    : K_LATENCY
+    : LATENCY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_DURATION
+    | DURATION
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_PERIOD
+    | PERIOD
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_FREQUENCY
+    | FREQUENCY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_DEADLINE
+    | DEADLINE
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_SETUP
+    | SETUP
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_HOLD
+    | HOLD
       ASSIGN
       qpuExpression
       SEMICOLON
@@ -732,7 +732,7 @@ qpuTimingProperty
 // ============================================================================
 
 qpuPrecisionDecl
-    : K_PRECISION
+    : PRECISION
       IDENTIFIER?
       qpuAssignmentBody
     ;
@@ -757,7 +757,7 @@ qpuPrecisionDecl
 //
 
 qpuFidelityDecl
-    : K_FIDELITY
+    : FIDELITY
       IDENTIFIER?
       qpuAssignmentBody
     ;
@@ -774,7 +774,7 @@ qpuFidelityDecl
 //
 
 qpuErrorRequirementDecl
-    : K_ERROR
+    : ERROR
       IDENTIFIER?
       qpuRequirementBody
     ;
@@ -788,13 +788,13 @@ qpuErrorRequirementDecl
 //
 
 qpuMemoryDecl
-    : K_MEMORY
+    : MEMORY
       IDENTIFIER?
       qpuResourceBody
     ;
 
 qpuInterfaceDecl
-    : K_INTERFACE
+    : INTERFACE
       IDENTIFIER
       qpuInterfaceBody
     ;
@@ -821,7 +821,7 @@ qpuInterfaceItem
 // ============================================================================
 
 qpuResourceDecl
-    : K_RESOURCE
+    : RESOURCE
       IDENTIFIER?
       qpuResourceBody
     ;
@@ -833,42 +833,42 @@ qpuResourceBody
     ;
 
 qpuResourceProperty
-    : K_COUNT
+    : COUNT_KW
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_MINIMUM
+    | MINIMUM
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_MAXIMUM
+    | MAXIMUM
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_WIDTH
+    | WIDTH
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_DEPTH
+    | DEPTH
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_THROUGHPUT
+    | THROUGHPUT
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       qpuExpression
       SEMICOLON
@@ -883,7 +883,7 @@ qpuResourceProperty
 // ============================================================================
 
 qpuCapabilityDecl
-    : K_CAPABILITY
+    : CAPABILITY
       IDENTIFIER?
       qpuCapabilityBody
     ;
@@ -895,32 +895,32 @@ qpuCapabilityBody
     ;
 
 qpuCapabilityProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
 
-    | K_VERSION
+    | VERSION_KW
       ASSIGN
       qpuValue
       SEMICOLON
 
-    | K_LEVEL
+    | LEVEL
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_PRECISION
+    | PRECISION
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_FIDELITY
+    | FIDELITY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       qpuExpression
       SEMICOLON
@@ -935,7 +935,7 @@ qpuCapabilityProperty
 // ============================================================================
 
 qpuRequirementDecl
-    : K_REQUIRE
+    : REQUIRE
       IDENTIFIER?
       qpuRequirementBody
     ;
@@ -947,27 +947,27 @@ qpuRequirementBody
     ;
 
 qpuRequirementProperty
-    : K_MINIMUM
+    : MINIMUM
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_MAXIMUM
+    | MAXIMUM
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_AT_LEAST
+    | AT_LEAST
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_AT_MOST
+    | AT_MOST
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
@@ -985,12 +985,12 @@ qpuRequirementProperty
 // ============================================================================
 
 qpuRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       qpuRequirementExpression
     ;
 
 qpuCapabilityClause
-    : K_PROVIDES
+    : PROVIDES
       qpuCapabilityExpression
     ;
 
@@ -1008,7 +1008,7 @@ qpuCapabilityExpression
 // ============================================================================
 
 qpuConstraintDecl
-    : K_CONSTRAINT
+    : CONSTRAINT
       IDENTIFIER?
       qpuConstraintBody
     ;
@@ -1023,12 +1023,12 @@ qpuConstraintProperty
     : qpuComparison
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
 
-    | K_FORBIDDEN
+    | FORBIDDEN
       ASSIGN
       qpuBooleanExpression
       SEMICOLON
@@ -1043,7 +1043,7 @@ qpuConstraintProperty
 // ============================================================================
 
 qpuPreferenceDecl
-    : K_PREFERENCE
+    : PREFERENCE
       IDENTIFIER?
       qpuPreferenceBody
     ;
@@ -1055,17 +1055,17 @@ qpuPreferenceBody
     ;
 
 qpuPreferenceProperty
-    : K_PRIORITY
+    : PRIORITY
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_WEIGHT
+    | WEIGHT
       ASSIGN
       qpuExpression
       SEMICOLON
 
-    | K_PREFERRED
+    | PREFERRED
       ASSIGN
       qpuExpression
       SEMICOLON
@@ -1085,7 +1085,7 @@ qpuPreferenceProperty
 //
 
 qpuTargetDecl
-    : K_TARGET
+    : TARGET
       IDENTIFIER?
       qpuAssignmentBody
     ;
@@ -1096,7 +1096,7 @@ qpuTargetDecl
 // ============================================================================
 
 qpuParameterDecl
-    : K_PARAMETER
+    : PARAMETER
       IDENTIFIER
       (
           COLON
@@ -1110,7 +1110,7 @@ qpuParameterDecl
     ;
 
 qpuConstantDecl
-    : K_CONST
+    : CONST
       IDENTIFIER
       COLON
       qpuType
@@ -1141,7 +1141,7 @@ qpuPropertyDecl
 // ============================================================================
 
 qpuCompositionDecl
-    : K_COMPOSE
+    : COMPOSE
       IDENTIFIER?
       qpuCompositionBody
     ;
@@ -1170,7 +1170,7 @@ qpuCompositionItem
 //
 
 qpuConnectionDecl
-    : K_CONNECT
+    : CONNECT
       qpuQualifiedName
       THIN_ARROW
       qpuQualifiedName
@@ -1186,7 +1186,7 @@ qpuConnectionDecl
 //
 
 qpuExtensionDecl
-    : K_EXTEND
+    : EXTEND
       qpuQualifiedName
       qpuExtensionBody
     ;
@@ -1211,7 +1211,7 @@ qpuExtensionItem
 // ============================================================================
 
 qpuAssertion
-    : K_ASSERT
+    : ASSERT
       LPAREN
       qpuExpression
       RPAREN
@@ -1224,7 +1224,7 @@ qpuAssertion
 // ============================================================================
 
 qpuUsingDecl
-    : K_USING
+    : USING_KW
       qpuQualifiedName
       SEMICOLON
     ;
@@ -1261,9 +1261,9 @@ qpuPropertyItem
 //
 
 qpuValue
-    : STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : STRING
+    | INTEGER
+    | FLOAT
     | qpuBooleanLiteral
     | qpuQualifiedName
     | qpuExpression
@@ -1272,8 +1272,8 @@ qpuValue
     ;
 
 qpuBooleanLiteral
-    : K_TRUE
-    | K_FALSE
+    : TRUE
+    | FALSE
     ;
 
 
@@ -1340,11 +1340,11 @@ qpuQualifiedName
 
 qpuType
     : qpuQualifiedName
-    | K_INT
-    | K_FLOAT
-    | K_BOOL
-    | K_STRING
-    | K_STR
+    | INT
+    | FLOAT
+    | BOOL_TYPE
+    | STRING
+    | STR_TYPE
     ;
 
 
@@ -1392,9 +1392,9 @@ qpuRelationalExpression
     : qpuAdditiveExpression
       (
           (
-              LESS_THAN
+              LESS
             | LESS_EQUAL
-            | GREATER_THAN
+            | GREATER
             | GREATER_EQUAL
           )
           qpuAdditiveExpression
@@ -1418,7 +1418,7 @@ qpuMultiplicativeExpression
           (
               STAR
             | SLASH
-            | PERCENT
+            | MODULO
           )
           qpuUnaryExpression
       )*
@@ -1428,7 +1428,7 @@ qpuUnaryExpression
     : (
           PLUS
         | MINUS
-        | EXCLAMATION
+        | '!'
       )
       qpuUnaryExpression
     | qpuPrimaryExpression
@@ -1441,11 +1441,11 @@ qpuPrimaryExpression
 
 qpuValueAtom
     : IDENTIFIER
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | K_TRUE
-    | K_FALSE
+    | INTEGER
+    | FLOAT
+    | STRING
+    | TRUE
+    | FALSE
     ;
 
 
@@ -1467,9 +1467,9 @@ qpuComparison
       (
           EQUAL_EQUAL
         | NOT_EQUAL
-        | LESS_THAN
+        | LESS
         | LESS_EQUAL
-        | GREATER_THAN
+        | GREATER
         | GREATER_EQUAL
       )
       qpuExpression

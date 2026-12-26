@@ -969,7 +969,7 @@ dataParallelExpression
  */
 dataParallelStatement
     : dataParallelIteration
-    | dataParallelExpression SEMI
+    | dataParallelExpression SEMICOLON
     ;
 
 

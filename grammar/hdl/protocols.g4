@@ -352,7 +352,7 @@ hdlProtocolReference
     : attribute*
       USES
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -406,7 +406,7 @@ hdlProtocolMember
  *     }
  */
 hdlProtocolInheritanceClause
-    : K_EXTENDS
+    : EXTENDS
       hdlProtocolInheritanceTarget
       (
           COMMA
@@ -443,7 +443,7 @@ hdlProtocolRoleDeclaration
       ROLE
       identifier
       hdlProtocolRoleTypeClause?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -475,14 +475,14 @@ hdlProtocolMessageReference
       MESSAGE
       qualifiedName
       hdlProtocolMessageDirectionClause?
-      SEMI
+      SEMICOLON
     ;
 
 
 hdlProtocolMessageDirectionClause
     : COLON
       hdlProtocolMessageEndpoint
-      ARROW
+      THIN_ARROW
       hdlProtocolMessageEndpoint
     ;
 
@@ -519,7 +519,7 @@ hdlProtocolOperationDeclaration
       identifier
       genericParameters?
       hdlProtocolOperationSignature?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -573,7 +573,7 @@ hdlProtocolUseDeclaration
     : attribute*
       USES
       qualifiedName
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -596,9 +596,9 @@ hdlProtocolUseDeclaration
 
 hdlProtocolRequirementClause
     : attribute*
-      K_REQUIRES
+      REQUIRES
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -615,9 +615,9 @@ hdlProtocolRequirementClause
 
 hdlProtocolProvidesClause
     : attribute*
-      K_PROVIDES
+      PROVIDES
       expression
-      SEMI
+      SEMICOLON
     ;
 
 

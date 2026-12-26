@@ -756,7 +756,7 @@ parallelExecutionPropertyBlock
 parallelExecutionPropertyEntry
     : qualifiedName
       parallelExecutionPropertyAssignment
-      SEMI
+      SEMICOLON
     ;
 
 

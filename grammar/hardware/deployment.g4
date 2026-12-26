@@ -1241,11 +1241,11 @@ hardwareDeploymentAssignmentOperator
  */
 
 hardwareDeploymentComparisonOperator
-    : EQ_EQ
-    | NOT_EQ
-    | LESS_THAN
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
     | LESS_EQUAL
-    | GREATER_THAN
+    | GREATER
     | GREATER_EQUAL
     ;
 

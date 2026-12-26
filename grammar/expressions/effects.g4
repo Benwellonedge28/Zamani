@@ -572,7 +572,7 @@ effectExpression
  * target realization.
  */
 effectPerformExpression
-    : K_PERFORM
+    : PERFORM
       effectInvocation
     ;
 

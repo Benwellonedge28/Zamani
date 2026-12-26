@@ -360,13 +360,13 @@ computeHeader
  */
 
 computeGenericParameters
-    : LT
+    : LESS
       computeGenericParameter
       (
           COMMA
           computeGenericParameter
       )*
-      GT
+      GREATER
     ;
 
 computeGenericParameter

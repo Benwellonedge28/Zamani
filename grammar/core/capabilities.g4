@@ -661,7 +661,7 @@ capabilityName
  * without duplicating version grammar.
  */
 capabilityVersionClause
-    : VERSION capabilityVersionExpression
+    : VERSION_KW capabilityVersionExpression
     ;
 
 
@@ -762,7 +762,7 @@ capabilityNotExpression
 
 capabilityPrimaryExpression
     : capabilityReference
-    | LEFT_PAREN capabilityExpression RIGHT_PAREN
+    | LPAREN capabilityExpression RPAREN
     ;
 
 

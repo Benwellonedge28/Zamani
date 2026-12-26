@@ -371,7 +371,7 @@ hardwareTypePrimary
  */
 
 hardwareTypePostfix
-    : QUESTION_MARK
+    : '?'
     ;
 
 
@@ -423,14 +423,14 @@ hardwareQualifiedName
  */
 
 hardwareTypeArgumentList
-    : LESS_THAN
+    : LESS
       hardwareTypeArgument
       (
           COMMA
           hardwareTypeArgument
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -485,9 +485,9 @@ hardwareComputeType
 hardwareMemoryType
     : MEMORY
       (
-          LESS_THAN
+          LESS
           hardwareMemoryTypeArgumentList
-          GREATER_THAN
+          GREATER
       )?
     ;
 
@@ -559,9 +559,9 @@ hardwareInterfaceType
 hardwarePortType
     : PORT
       (
-          LESS_THAN
+          LESS
           hardwarePortTypeArguments
-          GREATER_THAN
+          GREATER
       )?
     ;
 
@@ -619,9 +619,9 @@ hardwareTopologyType
 
 hardwareCapabilityType
     : CAPABILITY
-      LESS_THAN
+      LESS
       hardwareCapabilityArgument
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -644,9 +644,9 @@ hardwareCapabilityArgument
 
 hardwareResourceType
     : RESOURCE
-      LESS_THAN
+      LESS
       hardwareResourceArgument
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -737,9 +737,9 @@ hardwareQuantumType
           hardwareTypeArgumentList
       )?
     | QUANTUM_RESOURCE
-      LESS_THAN
+      LESS
       hardwareTypeArgument
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -760,14 +760,14 @@ hardwareQuantumType
 
 hardwareHeterogeneousType
     : HETEROGENEOUS
-      LESS_THAN
+      LESS
       hardwareHeterogeneousMember
       (
           COMMA
           hardwareHeterogeneousMember
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -792,14 +792,14 @@ hardwareHeterogeneousMember
 
 hardwareParameterizedType
     : HARDWARE
-      LESS_THAN
+      LESS
       hardwareTypeArgument
       (
           COMMA
           hardwareTypeArgument
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -913,8 +913,8 @@ hardwareTypeValueOperator
 
 
 hardwareTypeValuePrimary
-    : INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : INTEGER
+    | FLOAT
     | IDENTIFIER
     | hardwareQualifiedName
     | LPAREN
@@ -972,14 +972,14 @@ hardwareComputeDeviceType
 
 hardwareInterfaceContractType
     : INTERFACE
-      LESS_THAN
+      LESS
       hardwareInterfaceContractArgument
       (
           COMMA
           hardwareInterfaceContractArgument
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -1003,9 +1003,9 @@ hardwareInterfaceContractArgument
 hardwareResourceVectorType
     : RESOURCE_VECTOR
       (
-          LESS_THAN
+          LESS
           hardwareResourceVectorArgumentList
-          GREATER_THAN
+          GREATER
       )?
     ;
 
@@ -1028,9 +1028,9 @@ hardwareResourceVectorArgumentList
 hardwareCapabilitySetType
     : CAPABILITY_SET
       (
-          LESS_THAN
+          LESS
           hardwareCapabilitySetArgumentList
-          GREATER_THAN
+          GREATER
       )?
     ;
 
@@ -1056,9 +1056,9 @@ hardwareCapabilitySetArgumentList
 
 hardwarePropertyType
     : HARDWARE_PROPERTY
-      LESS_THAN
+      LESS
       hardwareQualifiedName
-      GREATER_THAN
+      GREATER
     ;
 
 

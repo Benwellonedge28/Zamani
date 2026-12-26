@@ -312,10 +312,10 @@ resourceComparisonConstraint
  * Therefore there is exactly one comparison-token authority.
  */
 resourceComparisonOperator
-    : EQ_EQ
-    | NOT_EQ
-    | LE
-    | GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS_EQUAL
+    | GREATER_EQUAL
     | LESS
     | GREATER
     ;

@@ -335,6 +335,38 @@ hdlParallelRequirementClause
     : hdlParallelismRequirementClause
     ;
 
+/*
+ * hdl.g4 says HDL procedural statements reuse the universal statement
+ * model, so its statement forms delegate to the general statements.
+ */
+hdlAssignment
+    : hdlSignalAssignment
+    ;
+
+hdlIfStatement
+    : ifStatement
+    ;
+
+hdlCaseStatement
+    : matchStatement
+    ;
+
+hdlForStatement
+    : forStatement
+    ;
+
+hdlWhileStatement
+    : whileStatement
+    ;
+
+hdlRepeatStatement
+    : loopStatement
+    ;
+
+hdlExpressionStatement
+    : expressionStatement
+    ;
+
 /* ============================================================================
  * 7. HARDWARE AND RESOURCES
  * ============================================================================
@@ -539,4 +571,8 @@ zigContainerBlock
 
 capabilityFeatureReference
     : capabilityReference
+    ;
+
+vendorDialectDeclaration
+    : dialectVendorDeclaration
     ;

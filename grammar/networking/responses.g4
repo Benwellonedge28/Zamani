@@ -531,7 +531,7 @@ networkResponseDeclaration
       networkResponseMarker
       identifier
       networkResponseBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -651,7 +651,7 @@ networkResponseProperty
     : networkResponsePropertyName
       COLON
       networkResponsePropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -719,7 +719,7 @@ networkResponseNestedBlock
       LBRACE
       networkResponseNestedMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1001,7 +1001,7 @@ networkResponseTypeAnnotation
     : networkResponsePropertyName
       COLON
       typeExpression
-      SEMI
+      SEMICOLON
     ;
 
 

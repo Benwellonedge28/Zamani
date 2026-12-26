@@ -689,5 +689,6 @@ metaprogrammingExpression
     | compileTimeExpression
     | generationExpression
     | reflectionExpression
-    | specializationExpression
+    /* specializationExpression is a plain expression; as a primary
+       alternative it made the expression grammar left-recursive. */
     ;

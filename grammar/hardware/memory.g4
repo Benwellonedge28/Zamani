@@ -675,7 +675,7 @@ options {
  */
 
 hardwareMemoryContract
-    : K_MEMORY
+    : MEMORY
       hardwareMemoryName?
       hardwareMemoryTypeAnnotation?
       hardwareMemoryBody?
@@ -786,7 +786,7 @@ hardwareMemoryClause
  */
 
 hardwareMemoryQuantityClause
-    : K_QUANTITY
+    : QUANTITY
       ASSIGN
       expression
       SEMICOLON
@@ -804,7 +804,7 @@ hardwareMemoryQuantityClause
  */
 
 hardwareMemoryCapacityClause
-    : K_CAPACITY
+    : CAPACITY
       hardwareMemoryRelation
       expression
       SEMICOLON
@@ -818,7 +818,7 @@ hardwareMemoryCapacityClause
  */
 
 hardwareMemoryAvailabilityClause
-    : K_AVAILABILITY
+    : AVAILABILITY
       hardwareMemoryRelation
       expression
       SEMICOLON
@@ -832,7 +832,7 @@ hardwareMemoryAvailabilityClause
  */
 
 hardwareMemoryBandwidthClause
-    : K_BANDWIDTH
+    : BANDWIDTH
       hardwareMemoryRelation
       expression
       SEMICOLON
@@ -846,7 +846,7 @@ hardwareMemoryBandwidthClause
  */
 
 hardwareMemoryLatencyClause
-    : K_LATENCY
+    : LATENCY
       hardwareMemoryRelation
       expression
       SEMICOLON
@@ -868,7 +868,7 @@ hardwareMemoryLatencyClause
  */
 
 hardwareMemoryAddressSpaceClause
-    : K_ADDRESS_SPACE
+    : ADDRESS_SPACE
       hardwareMemoryRelation
       expression
       SEMICOLON
@@ -891,7 +891,7 @@ hardwareMemoryAddressSpaceClause
  */
 
 hardwareMemoryRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       expression
       SEMICOLON
     ;
@@ -904,7 +904,7 @@ hardwareMemoryRequirementClause
  */
 
 hardwareMemoryConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       expression
       SEMICOLON
     ;
@@ -917,7 +917,7 @@ hardwareMemoryConstraintClause
  */
 
 hardwareMemoryPreferenceClause
-    : K_PREFER
+    : PREFER
       expression
       SEMICOLON
     ;
@@ -930,7 +930,7 @@ hardwareMemoryPreferenceClause
  */
 
 hardwareMemoryHintClause
-    : K_HINT
+    : HINT
       expression
       SEMICOLON
     ;
@@ -953,7 +953,7 @@ hardwareMemoryHintClause
  */
 
 hardwareMemoryCapabilityClause
-    : K_CAPABILITY
+    : CAPABILITY
       (
           ASSIGN
       )?
@@ -973,7 +973,7 @@ hardwareMemoryCapabilityClause
  */
 
 hardwareMemoryResourceClause
-    : K_RESOURCE
+    : RESOURCE
       qualifiedName
       SEMICOLON
     ;
@@ -990,7 +990,7 @@ hardwareMemoryResourceClause
  */
 
 hardwareMemoryTargetClause
-    : K_TARGET
+    : TARGET
       ASSIGN
       expression
       SEMICOLON
@@ -1004,7 +1004,7 @@ hardwareMemoryTargetClause
  */
 
 hardwareMemoryPortabilityClause
-    : K_PORTABILITY
+    : PORTABILITY
       ASSIGN
       expression
       SEMICOLON
@@ -1029,7 +1029,7 @@ hardwareMemoryPortabilityClause
  */
 
 hardwareMemoryScalabilityClause
-    : K_SCALABILITY
+    : SCALABILITY
       ASSIGN
       expression
       SEMICOLON
@@ -1043,7 +1043,7 @@ hardwareMemoryScalabilityClause
  */
 
 hardwareMemoryPerformanceClause
-    : K_PERFORMANCE
+    : PERFORMANCE
       ASSIGN
       expression
       SEMICOLON
@@ -1057,7 +1057,7 @@ hardwareMemoryPerformanceClause
  */
 
 hardwareMemoryEnergyClause
-    : K_ENERGY
+    : ENERGY
       ASSIGN
       expression
       SEMICOLON
@@ -1071,7 +1071,7 @@ hardwareMemoryEnergyClause
  */
 
 hardwareMemoryPowerClause
-    : K_POWER
+    : POWER
       ASSIGN
       expression
       SEMICOLON
@@ -1085,7 +1085,7 @@ hardwareMemoryPowerClause
  */
 
 hardwareMemoryReliabilityClause
-    : K_RELIABILITY
+    : RELIABILITY
       ASSIGN
       expression
       SEMICOLON
@@ -1103,7 +1103,7 @@ hardwareMemoryReliabilityClause
  */
 
 hardwareMemoryResilienceClause
-    : K_RESILIENCE
+    : RESILIENCE
       ASSIGN
       expression
       SEMICOLON
@@ -1117,7 +1117,7 @@ hardwareMemoryResilienceClause
  */
 
 hardwareMemoryCostClause
-    : K_COST
+    : COST
       ASSIGN
       expression
       SEMICOLON
@@ -1134,7 +1134,7 @@ hardwareMemoryCostClause
  */
 
 hardwareMemoryPropertyClause
-    : K_PROPERTY
+    : PROPERTY
       qualifiedName
       ASSIGN
       expression
@@ -1153,12 +1153,12 @@ hardwareMemoryPropertyClause
  */
 
 hardwareMemoryRelation
-    : EQ
-    | NEQ
-    | LT
-    | LE
-    | GT
-    | GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 

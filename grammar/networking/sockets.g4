@@ -1365,7 +1365,7 @@ socketProperty
     : socketPropertyName
       COLON
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1681,7 +1681,7 @@ socketPropertyAssignment
     : socketPropertyName
       COLON
       socketPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 

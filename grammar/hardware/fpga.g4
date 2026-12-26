@@ -262,7 +262,7 @@ import Expressions;
  */
 hardwareFpgaDecl
     : hardwareFpgaAttribute*
-      K_FPGA
+      FPGA
       IDENTIFIER
       hardwareFpgaGenericParameters?
       hardwareFpgaKindClause?
@@ -310,9 +310,9 @@ hardwareFpgaAttributeArguments
 
 hardwareFpgaAttributeArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | hardwareFpgaQualifiedName
     | expression
     ;
@@ -338,13 +338,13 @@ hardwareFpgaAttributeArgument
  * Parameter values remain source-level symbolic values.
  */
 hardwareFpgaGenericParameters
-    : LT
+    : LESS
       hardwareFpgaGenericParameter
       (
           COMMA
           hardwareFpgaGenericParameter
       )*
-      GT
+      GREATER
     ;
 
 
@@ -461,7 +461,7 @@ hardwareFpgaFabricItem
  * They do not imply a particular physical bus or pinout.
  */
 hardwareFpgaInterfaceDecl
-    : K_INTERFACE
+    : INTERFACE
       IDENTIFIER
       hardwareFpgaGenericParameters?
       hardwareFpgaExtendsClause?
@@ -472,7 +472,7 @@ hardwareFpgaInterfaceDecl
 
 
 hardwareFpgaExtendsClause
-    : K_EXTENDS
+    : EXTENDS
       hardwareFpgaQualifiedName
       (
           COMMA
@@ -516,9 +516,9 @@ hardwareFpgaPortDecl
 
 
 hardwareFpgaPortDirection
-    : K_INPUT
-    | K_OUTPUT
-    | K_INOUT
+    : INPUT
+    | OUTPUT
+    | INOUT
     ;
 
 
@@ -552,7 +552,7 @@ hardwareFpgaPortProperties
  * No fixed accelerator/function list is embedded in the FPGA grammar.
  */
 hardwareFpgaOperationDecl
-    : K_FN
+    : FN
       IDENTIFIER
       hardwareFpgaGenericParameters?
       LPAREN
@@ -617,7 +617,7 @@ hardwareFpgaOperationBody
  *     a fixed PLL count.
  */
 hardwareFpgaClockDecl
-    : K_CLOCK
+    : CLOCK
       IDENTIFIER
       hardwareFpgaClockSpecification?
       SEMICOLON
@@ -651,7 +651,7 @@ hardwareFpgaClockProperty
  * Physical BRAM/URAM/register-file mapping belongs downstream.
  */
 hardwareFpgaMemoryDecl
-    : K_MEMORY
+    : MEMORY
       IDENTIFIER
       hardwareFpgaMemoryType?
       hardwareFpgaMemorySpecification?
@@ -691,7 +691,7 @@ hardwareFpgaMemoryProperty
  * They are not tied to a particular FPGA architecture.
  */
 hardwareFpgaPipelineDecl
-    : K_PIPELINE
+    : PIPELINE
       IDENTIFIER
       hardwareFpgaPipelineSpecification?
       hardwareFpgaOperationBody?
@@ -721,7 +721,7 @@ hardwareFpgaPipelineProperty
  * Processes describe programmable hardware behavior.
  */
 hardwareFpgaProcessDecl
-    : K_PROCESS
+    : PROCESS
       IDENTIFIER
       hardwareFpgaSensitivityClause?
       hardwareFpgaOperationBody?
@@ -729,7 +729,7 @@ hardwareFpgaProcessDecl
 
 
 hardwareFpgaSensitivityClause
-    : K_ON
+    : ON_KW
       hardwareFpgaQualifiedName
       (
           COMMA
@@ -749,7 +749,7 @@ hardwareFpgaSensitivityClause
  * them to a target-specific resource.
  */
 hardwareFpgaRegionDecl
-    : K_REGION
+    : REGION
       IDENTIFIER
       hardwareFpgaRegionSpecification?
       hardwareFpgaBody?
@@ -791,7 +791,7 @@ hardwareFpgaRegionProperty
  * but this grammar does not select any of those physical implementations.
  */
 hardwareFpgaComputeDecl
-    : K_COMPUTE
+    : COMPUTE
       IDENTIFIER
       hardwareFpgaGenericParameters?
       hardwareFpgaComputeSpecification?
@@ -825,7 +825,7 @@ hardwareFpgaComputeProperty
  * semantic layer, not this grammar.
  */
 hardwareFpgaAcceleratorDecl
-    : K_ACCELERATOR
+    : ACCELERATOR
       IDENTIFIER
       hardwareFpgaGenericParameters?
       hardwareFpgaAcceleratorSpecification?
@@ -858,9 +858,9 @@ hardwareFpgaAcceleratorProperty
  * The number of instances is unbounded by grammar.
  */
 hardwareFpgaInstanceDecl
-    : K_INSTANCE
+    : INSTANCE
       IDENTIFIER
-      K_OF
+      OF
       hardwareFpgaQualifiedName
       hardwareFpgaGenericArguments?
       hardwareFpgaInstanceBinding?
@@ -869,13 +869,13 @@ hardwareFpgaInstanceDecl
 
 
 hardwareFpgaGenericArguments
-    : LT
+    : LESS
       hardwareFpgaGenericArgument
       (
           COMMA
           hardwareFpgaGenericArgument
       )*
-      GT
+      GREATER
     ;
 
 
@@ -910,7 +910,7 @@ hardwareFpgaBinding
  * They do not enumerate physical FPGA resources.
  */
 hardwareFpgaResourceDecl
-    : K_RESOURCE
+    : RESOURCE
       hardwareFpgaQualifiedName
       (
           ASSIGN
@@ -921,7 +921,7 @@ hardwareFpgaResourceDecl
 
 
 hardwareFpgaRequirementDecl
-    : K_REQUIRES
+    : REQUIRES
       hardwareFpgaRequirementExpression
       SEMICOLON
     ;
@@ -933,7 +933,7 @@ hardwareFpgaRequirementExpression
 
 
 hardwareFpgaCapabilityDecl
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareFpgaQualifiedName
       (
           ASSIGN
@@ -944,7 +944,7 @@ hardwareFpgaCapabilityDecl
 
 
 hardwareFpgaConstraintDecl
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareFpgaConstraintExpression
       SEMICOLON
     ;
@@ -956,7 +956,7 @@ hardwareFpgaConstraintExpression
 
 
 hardwareFpgaPreferenceDecl
-    : K_PREFERENCE
+    : PREFERENCE
       hardwareFpgaPreferenceExpression
       SEMICOLON
     ;
@@ -968,7 +968,7 @@ hardwareFpgaPreferenceExpression
 
 
 hardwareFpgaHintDecl
-    : K_HINT
+    : HINT
       hardwareFpgaHintExpression
       SEMICOLON
     ;
@@ -992,7 +992,7 @@ hardwareFpgaHintExpression
  * expressions instead of binding themselves to a particular device.
  */
 hardwareFpgaTargetDecl
-    : K_TARGET
+    : TARGET
       hardwareFpgaTargetExpression
       SEMICOLON
     ;
@@ -1014,7 +1014,7 @@ hardwareFpgaTargetExpression
  * It is not bitstream data and does not execute a programming operation.
  */
 hardwareFpgaConfigurationDecl
-    : K_CONFIGURATION
+    : CONFIGURATION
       IDENTIFIER?
       LBRACE
       hardwareFpgaConfigurationItem*
@@ -1244,7 +1244,7 @@ hardwareFpgaDeclaration
  * A grouped resource block remains logical and target-neutral.
  */
 hardwareFpgaResourceBlock
-    : K_RESOURCE
+    : RESOURCE
       LBRACE
       hardwareFpgaResourceDecl*
       RBRACE
@@ -1257,7 +1257,7 @@ hardwareFpgaResourceBlock
  * ============================================================================
  */
 hardwareFpgaCapabilityBlock
-    : K_CAPABILITY
+    : CAPABILITY
       LBRACE
       hardwareFpgaCapabilityDecl*
       RBRACE
@@ -1270,7 +1270,7 @@ hardwareFpgaCapabilityBlock
  * ============================================================================
  */
 hardwareFpgaConstraintBlock
-    : K_CONSTRAINT
+    : CONSTRAINT
       LBRACE
       hardwareFpgaConstraintDecl*
       RBRACE
@@ -1283,7 +1283,7 @@ hardwareFpgaConstraintBlock
  * ============================================================================
  */
 hardwareFpgaPreferenceBlock
-    : K_PREFERENCE
+    : PREFERENCE
       LBRACE
       hardwareFpgaPreferenceDecl*
       RBRACE
@@ -1296,7 +1296,7 @@ hardwareFpgaPreferenceBlock
  * ============================================================================
  */
 hardwareFpgaHintBlock
-    : K_HINT
+    : HINT
       LBRACE
       hardwareFpgaHintDecl*
       RBRACE
@@ -1309,7 +1309,7 @@ hardwareFpgaHintBlock
  * ============================================================================
  */
 hardwareFpgaTargetBlock
-    : K_TARGET
+    : TARGET
       LBRACE
       hardwareFpgaTargetDecl*
       RBRACE

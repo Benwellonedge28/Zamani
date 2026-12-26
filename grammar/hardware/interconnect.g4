@@ -536,7 +536,7 @@ hardwareInterconnectDeclaration
     : hardwareInterconnectAttributes*
       hardwareInterconnectVisibility?
       hardwareInterconnectModifier*
-      K_INTERCONNECT
+      INTERCONNECT
       IDENTIFIER
       hardwareInterconnectGenericParameters?
       hardwareInterconnectContractClauses?
@@ -571,10 +571,10 @@ hardwareInterconnectArgumentList
 hardwareInterconnectArgument
     : hardwareInterconnectExpression
     | hardwareInterconnectQualifiedName
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | CHAR_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
+    | CHAR
     ;
 
 
@@ -586,20 +586,20 @@ hardwareInterconnectArgument
  */
 
 hardwareInterconnectVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 hardwareInterconnectModifier
-    : K_STATIC
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
-    | K_VIRTUAL
+    : STATIC
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
+    | VIRTUAL
     ;
 
 
@@ -619,14 +619,14 @@ hardwareInterconnectModifier
  */
 
 hardwareInterconnectGenericParameters
-    : LT
+    : LESS
       hardwareInterconnectGenericParameter
       (
           COMMA
           hardwareInterconnectGenericParameter
       )*
       COMMA?
-      GT
+      GREATER
     ;
 
 hardwareInterconnectGenericParameter
@@ -707,7 +707,7 @@ hardwareInterconnectItem
  */
 
 hardwareInterconnectInterfaceDeclaration
-    : K_INTERFACE
+    : INTERFACE
       IDENTIFIER
       hardwareInterconnectGenericParameters?
       hardwareInterconnectInterfaceInheritance?
@@ -717,7 +717,7 @@ hardwareInterconnectInterfaceDeclaration
     ;
 
 hardwareInterconnectInterfaceInheritance
-    : K_EXTENDS
+    : EXTENDS
       hardwareInterconnectQualifiedName
       (
           COMMA
@@ -757,7 +757,7 @@ hardwareInterconnectInterfaceMember
  */
 
 hardwareInterconnectEndpointDeclaration
-    : K_ENDPOINT
+    : ENDPOINT
       IDENTIFIER
       hardwareInterconnectEndpointTypeClause?
       hardwareInterconnectEndpointMultiplicityClause?
@@ -800,7 +800,7 @@ hardwareInterconnectEndpointPropertyBlock
  */
 
 hardwareInterconnectEndpointGroupDeclaration
-    : K_GROUP
+    : GROUP
       IDENTIFIER
       hardwareInterconnectGroupTypeClause?
       hardwareInterconnectGroupSelectorClause?
@@ -815,7 +815,7 @@ hardwareInterconnectGroupTypeClause
     ;
 
 hardwareInterconnectGroupSelectorClause
-    : K_WHERE
+    : WHERE
       hardwareInterconnectExpression
     ;
 
@@ -851,7 +851,7 @@ hardwareInterconnectGroupMember
  */
 
 hardwareInterconnectLinkDeclaration
-    : K_LINK
+    : LINK
       hardwareInterconnectLinkName?
       hardwareInterconnectLinkEndpoints
       hardwareInterconnectDirectionClause?
@@ -865,14 +865,14 @@ hardwareInterconnectLinkName
 
 hardwareInterconnectLinkEndpoints
     : hardwareInterconnectEndpointReference
-      K_TO
+      TO_KW
       hardwareInterconnectEndpointReference
     ;
 
 hardwareInterconnectDirectionClause
-    : K_BIDIRECTIONAL
-    | K_DIRECTED
-    | K_UNDIRECTED
+    : BIDIRECTIONAL
+    | DIRECTED
+    | UNDIRECTED
     ;
 
 
@@ -886,7 +886,7 @@ hardwareInterconnectDirectionClause
  */
 
 hardwareInterconnectChannelDeclaration
-    : K_CHANNEL
+    : CHANNEL
       IDENTIFIER
       hardwareInterconnectChannelEndpoints?
       hardwareInterconnectChannelPropertyBlock?
@@ -895,7 +895,7 @@ hardwareInterconnectChannelDeclaration
 
 hardwareInterconnectChannelEndpoints
     : hardwareInterconnectEndpointReference
-      K_TO
+      TO_KW
       hardwareInterconnectEndpointReference
     ;
 
@@ -911,7 +911,7 @@ hardwareInterconnectChannelEndpoints
  */
 
 hardwareInterconnectFabricDeclaration
-    : K_FABRIC
+    : FABRIC
       IDENTIFIER
       hardwareInterconnectGenericParameters?
       hardwareInterconnectFabricPropertyBlock?
@@ -943,7 +943,7 @@ hardwareInterconnectFabricItem
  */
 
 hardwareInterconnectProtocolDeclaration
-    : K_PROTOCOL
+    : PROTOCOL
       hardwareInterconnectQualifiedName
       hardwareInterconnectProtocolPropertyBlock?
       SEMICOLON
@@ -972,7 +972,7 @@ hardwareInterconnectProtocolPropertyBlock
  */
 
 hardwareInterconnectResourceDeclaration
-    : K_RESOURCE
+    : RESOURCE
       IDENTIFIER
       hardwareInterconnectResourceTypeClause?
       hardwareInterconnectResourceQuantityClause?
@@ -1003,7 +1003,7 @@ hardwareInterconnectResourcePropertyBlock
  */
 
 hardwareInterconnectCapabilityDeclaration
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareInterconnectCapabilityReference
       hardwareInterconnectCapabilityValue?
       SEMICOLON
@@ -1027,13 +1027,13 @@ hardwareInterconnectCapabilityValue
  */
 
 hardwareInterconnectRequirementDeclaration
-    : K_REQUIRES
+    : REQUIRES
       hardwareInterconnectRequirementExpression
       SEMICOLON
     ;
 
 hardwareInterconnectRequiresClause
-    : K_REQUIRES
+    : REQUIRES
       hardwareInterconnectRequirementExpression
       SEMICOLON
     ;
@@ -1063,7 +1063,7 @@ hardwareInterconnectRequirementOperand
  */
 
 hardwareInterconnectProvidesClause
-    : K_PROVIDES
+    : PROVIDES
       hardwareInterconnectProvidesExpression
       SEMICOLON
     ;
@@ -1081,13 +1081,13 @@ hardwareInterconnectProvidesExpression
  */
 
 hardwareInterconnectConstraintDeclaration
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareInterconnectConstraintExpression
       SEMICOLON
     ;
 
 hardwareInterconnectConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareInterconnectConstraintExpression
       SEMICOLON
     ;
@@ -1109,13 +1109,13 @@ hardwareInterconnectConstraintExpression
  */
 
 hardwareInterconnectPreferenceDeclaration
-    : K_PREFER
+    : PREFER
       hardwareInterconnectPreferenceExpression
       SEMICOLON
     ;
 
 hardwareInterconnectPreferenceClause
-    : K_PREFER
+    : PREFER
       hardwareInterconnectPreferenceExpression
       SEMICOLON
     ;
@@ -1141,7 +1141,7 @@ hardwareInterconnectPreferenceExpression
  */
 
 hardwareInterconnectTopologyReference
-    : K_TOPOLOGY
+    : TOPOLOGY
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
@@ -1158,7 +1158,7 @@ hardwareInterconnectTopologyReference
  */
 
 hardwareInterconnectPlacementReference
-    : K_PLACEMENT
+    : PLACEMENT_KW
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
@@ -1175,9 +1175,9 @@ hardwareInterconnectPlacementReference
  */
 
 hardwareInterconnectMappingDeclaration
-    : K_MAP
+    : MAP
       hardwareInterconnectQualifiedName
-      K_TO
+      TO_KW
       hardwareInterconnectQualifiedName
       SEMICOLON
     ;
@@ -1230,47 +1230,47 @@ hardwareInterconnectLinkPropertyBlock
     ;
 
 hardwareInterconnectLinkProperty
-    : K_BANDWIDTH
+    : BANDWIDTH
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_DISTANCE
+    | DISTANCE
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_PROTOCOL
+    | PROTOCOL
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
 
-    | K_RELIABILITY
+    | RELIABILITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_PRIORITY
+    | PRIORITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_ORDER
+    | ORDER
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
 
-    | K_FLOW
+    | FLOW
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
@@ -1291,32 +1291,32 @@ hardwareInterconnectChannelPropertyBlock
     ;
 
 hardwareInterconnectChannelProperty
-    : K_BANDWIDTH
+    : BANDWIDTH
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_PROTOCOL
+    | PROTOCOL
       ASSIGN
       hardwareInterconnectQualifiedName
       SEMICOLON
 
-    | K_RELIABILITY
+    | RELIABILITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
 
-    | K_PRIORITY
+    | PRIORITY
       ASSIGN
       hardwareInterconnectExpression
       SEMICOLON
@@ -1344,7 +1344,7 @@ hardwareInterconnectPropertyStatement
     ;
 
 hardwareInterconnectPropertyDeclaration
-    : K_PROPERTY
+    : PROPERTY
       hardwareInterconnectQualifiedName
       (
           ASSIGN
@@ -1364,7 +1364,7 @@ hardwareInterconnectPropertyDeclaration
  */
 
 hardwareInterconnectAssertion
-    : K_ASSERT
+    : ASSERT
       hardwareInterconnectExpression
       SEMICOLON
     ;
@@ -1440,12 +1440,12 @@ hardwareInterconnectComparison
  */
 
 hardwareInterconnectRelationOperator
-    : LT
-    | LE
-    | GT
-    | GE
-    | EQ
-    | NE
+    : LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
+    | EQUAL_EQUAL
+    | NOT_EQUAL
     | ASSIGN
     ;
 
@@ -1456,8 +1456,8 @@ hardwareInterconnectRelationOperator
  */
 
 hardwareInterconnectLogicalOperator
-    : K_AND
-    | K_OR
+    : AND
+    | OR
     ;
 
 
@@ -1513,7 +1513,7 @@ hardwareInterconnectAdditiveExpression
 hardwareInterconnectMultiplicativeExpression
     : hardwareInterconnectUnaryExpression
       (
-          (STAR | SLASH | PERCENT)
+          (STAR | SLASH | MODULO)
           hardwareInterconnectUnaryExpression
       )*
     ;
@@ -1526,12 +1526,12 @@ hardwareInterconnectUnaryExpression
 hardwareInterconnectPrimaryExpression
     : hardwareInterconnectQualifiedName
       hardwareInterconnectPostfix*
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
-    | K_TRUE
-    | K_FALSE
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
+    | TRUE
+    | FALSE
     | LPAREN
       hardwareInterconnectExpression
       RPAREN

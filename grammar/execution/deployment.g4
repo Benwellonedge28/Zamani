@@ -665,9 +665,9 @@ deploymentConstraintKey
 deploymentConstraintOperator
 : EQUAL_EQUAL
 | NOT_EQUAL
-| LESS_THAN
+| LESS
 | LESS_EQUAL
-| GREATER_THAN
+| GREATER
 | GREATER_EQUAL
 ;
 

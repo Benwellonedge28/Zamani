@@ -1577,5 +1577,5 @@ tracingExecutionCorrelation
  */
 
 tracingTerminator
-    : SEMI
+    : SEMICOLON
     ;

@@ -613,7 +613,7 @@ macroPath
 
 macroInvocation
     : macroPath
-      BANG
+      '!'
       LPAREN
       argumentList?
       RPAREN

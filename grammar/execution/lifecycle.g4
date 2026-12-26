@@ -1154,7 +1154,7 @@ lifecycleDeclaration
  * inside execution-oriented bodies.
  */
 lifecycleStatement
-    : lifecycleDeclaration SEMI?
+    : lifecycleDeclaration SEMICOLON?
     ;
 
 
@@ -1238,7 +1238,7 @@ lifecycleMember
  * for the active language profile.
  */
 lifecycleProperty
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 
@@ -1267,11 +1267,11 @@ lifecycleProperty
  */
 lifecycleTransition
     : lifecycleStateReference
-      ARROW
+      THIN_ARROW
       lifecycleStateReference
       lifecycleTransitionCondition?
       lifecycleTransitionBody?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1420,11 +1420,11 @@ lifecycleTransitionMetadata
  * The semantic registry determines the exact meaning of the property key.
  */
 lifecycleInitialState
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecycleTerminalState
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecycleEntryPolicy
@@ -1436,7 +1436,7 @@ lifecycleExitPolicy
     ;
 
 lifecycleEventPolicy
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecycleRecoveryPolicy
@@ -1452,19 +1452,19 @@ lifecycleRetryPolicy
     ;
 
 lifecycleCapabilityPolicy
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecycleResourcePolicy
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecyclePortabilityPolicy
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 lifecycleDeterminismPolicy
-    : qualifiedName (COLON | ASSIGN) expression SEMI
+    : qualifiedName (COLON | ASSIGN) expression SEMICOLON
     ;
 
 

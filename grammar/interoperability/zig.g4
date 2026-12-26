@@ -167,11 +167,11 @@ zigVisibility
  * ============================================================================= */
 
 zigImportDeclaration
-    : CONST zigIdentifier ASSIGN zigBuiltinCall SEMI
+    : CONST zigIdentifier ASSIGN zigBuiltinCall SEMICOLON
     ;
 
 zigUsingNamespaceDeclaration
-    : USINGNAMESPACE zigExpression SEMI
+    : USINGNAMESPACE zigExpression SEMICOLON
     ;
 
 zigBuiltinCall
@@ -227,7 +227,7 @@ zigFunctionDeclaration
       zigFunctionAttributes*
       (
           zigBlock
-        | SEMI
+        | SEMICOLON
       )
     ;
 
@@ -270,7 +270,7 @@ zigParameterDefault
     ;
 
 zigFunctionReturnType
-    : ARROW
+    : THIN_ARROW
       zigTypeExpression
     ;
 
@@ -348,7 +348,7 @@ zigVariableDeclaration
       (
           ASSIGN zigExpression
       )?
-      SEMI
+      SEMICOLON
     ;
 
 zigConstantDeclaration
@@ -359,7 +359,7 @@ zigConstantDeclaration
       )?
       ASSIGN
       zigExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -372,7 +372,7 @@ zigTypeDeclaration
       zigIdentifier
       ASSIGN
       zigTypeExpression
-      SEMI
+      SEMICOLON
     ;
 
 zigTypeExpression
@@ -382,13 +382,13 @@ zigTypeExpression
 zigErrorUnionType
     : zigOptionalType
       (
-          BANG
+          '!'
           zigOptionalType
       )?
     ;
 
 zigOptionalType
-    : QUESTION
+    : '?'
       zigOptionalType
     | zigPointerType
     | zigArrayType
@@ -406,7 +406,7 @@ zigAnyType
 
 zigPrimitiveType
     : VOID
-    | BOOL
+    | BOOL_TYPE
     | U8
     | U16
     | U32
@@ -702,13 +702,13 @@ zigStatement
 
 zigExpressionStatement
     : zigExpression
-      SEMI
+      SEMICOLON
     ;
 
 zigReturnStatement
     : RETURN
       zigExpression?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -738,11 +738,11 @@ zigAssignmentOperator
     | STAR_ASSIGN
     | SLASH_ASSIGN
     | PERCENT_ASSIGN
-    | AND_ASSIGN
-    | OR_ASSIGN
-    | XOR_ASSIGN
-    | SHIFT_LEFT_ASSIGN
-    | SHIFT_RIGHT_ASSIGN
+    | AMP_ASSIGN
+    | PIPE_ASSIGN
+    | CARET_ASSIGN
+    | '<<='
+    | '>>='
     ;
 
 zigLogicalExpression
@@ -754,8 +754,8 @@ zigLogicalExpression
     ;
 
 zigLogicalOperator
-    : AND_AND
-    | OR_OR
+    : LOGICAL_AND
+    | LOGICAL_OR
     ;
 
 zigComparisonExpression
@@ -767,7 +767,7 @@ zigComparisonExpression
     ;
 
 zigComparisonOperator
-    : EQUAL
+    : ASSIGN
     | NOT_EQUAL
     | LESS
     | LESS_EQUAL
@@ -786,9 +786,9 @@ zigBitwiseExpression
 zigBitwiseOperator
     : AND
     | OR
-    | XOR
-    | SHIFT_LEFT
-    | SHIFT_RIGHT
+    | CARET
+    | LEFT_SHIFT
+    | RIGHT_SHIFT
     ;
 
 zigAdditiveExpression
@@ -815,7 +815,7 @@ zigMultiplicativeExpression
 zigMultiplicativeOperator
     : STAR
     | SLASH
-    | PERCENT
+    | MODULO
     ;
 
 zigUnaryExpression
@@ -825,7 +825,7 @@ zigUnaryExpression
     ;
 
 zigUnaryOperator
-    : BANG
+    : '!'
     | MINUS
     | PLUS
     | TILDE
@@ -950,16 +950,16 @@ zigIdentifier
 
 zigLiteral
     : zigStringLiteral
-    | CHARACTER_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | BOOL_LITERAL
-    | NULL_LITERAL
-    | UNDEFINED_LITERAL
+    | CHAR
+    | INTEGER
+    | FLOAT
+    | ( TRUE | FALSE )
+    | NONE
+    | NONE
     ;
 
 zigStringLiteral
-    : STRING_LITERAL
+    : STRING
     ;
 
 
@@ -1040,7 +1040,7 @@ zigExternVariable
       zigIdentifier
       COLON
       zigTypeExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1054,7 +1054,7 @@ zigExternConstant
       zigIdentifier
       COLON
       zigTypeExpression
-      SEMI
+      SEMICOLON
     ;
 
 

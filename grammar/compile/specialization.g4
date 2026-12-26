@@ -393,7 +393,7 @@ compileSpecializationDeclaration
       compileSpecializationKeyword
       compileSpecializationTarget
       compileSpecializationSpecification?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -732,7 +732,7 @@ compileSpecializationPolicyAssignment
     : identifier
       ASSIGN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

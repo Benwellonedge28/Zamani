@@ -41,11 +41,20 @@ java -Xss64m -Xmx6g -cp ../../../antlr.jar org.antlr.v4.gui.Interpreter Zamani.g
 ## Current state
 
 - ANTLR generates the lexer and parser with no errors.
-- About 1,000 token names that parser rules use are not defined by any lexer
-  rule (ANTLR warning 125), for example `SEMI` where the lexer defines
-  `SEMICOLON`. Alternatives that use them cannot match yet.
-- `grammar/antlr/ZamaniParserBridges.g4` connects references that had no
-  owning rule to the rule that owns the construct. Each bridge should go once
-  the referencing grammar uses the owning rule directly.
-- The Java target cannot be compiled at this size (the class-file constant
-  pool and method size limits are exceeded).
+- Every token name that parser rules use has a lexer rule, apart from five
+  placeholders in `core/compilation-unit.g4` (`CONSTRAINT_DECLARATION`,
+  `PREFERENCE_DECLARATION`, `EXTERN_DECLARATION`, `LANGUAGE_DECLARATION`,
+  `TEMPORAL_STATEMENT`) whose constructs no grammar defines yet.
+- Keywords that parser rules used but no lexer defined are in
+  `lexer/contextual-keywords.g4`. `identifier` accepts all of them
+  (`core/contextual-keywords.g4`), so they still work as names.
+- `antlr/ZamaniParserBridges.g4` connects references that had no owning rule
+  to the rule that owns the construct. Each bridge should go once the
+  referencing grammar uses the owning rule directly.
+- Variable declarations, function declarations and function bodies with
+  `let`, arithmetic and `return` parse without errors. `import a::b;`,
+  struct literals (`Point { x: 1.0 }`) and `if` without parentheses do not
+  parse yet.
+- The ANTLR interpreter needs several minutes for a small function, so it is
+  for spot checks only. The Java target cannot be compiled at this size (the
+  class-file constant pool and method size limits are exceeded).

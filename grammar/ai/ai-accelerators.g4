@@ -484,10 +484,10 @@ aiAcceleratorDeclaration
  * There is no finite parameter-count restriction.
  */
 aiAcceleratorGenericParameters
-    : LT
+    : LESS
       aiAcceleratorGenericParameter
       (COMMA aiAcceleratorGenericParameter)*
-      GT
+      GREATER
     ;
 
 

@@ -487,7 +487,7 @@ synchronizationSignalValue
  */
 
 synchronizationJoin
-    : JOIN synchronizationReferenceList
+    : JOIN_KW synchronizationReferenceList
       synchronizationJoinOptions?
       SEMICOLON
     ;

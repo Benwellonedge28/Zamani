@@ -1181,7 +1181,7 @@ collectionGroupExpression
     : GROUP
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionExpressionList
       ')'
     ;
@@ -1210,7 +1210,7 @@ collectionPartitionExpression
     : PARTITION_KW
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionExpressionList
       ')'
     ;
@@ -1226,7 +1226,7 @@ collectionSortExpression
     : SORT_KW
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionSortKeyList
       ')'
     ;
@@ -1290,7 +1290,7 @@ collectionProjectionList
 collectionProjection
     : collectionExpression
       (
-          AS_KW
+          AS
           IDENTIFIER
       )?
     ;
@@ -1353,7 +1353,7 @@ collectionAggregateExpression
     ;
 
 collectionAggregateGrouping
-    : BY_KW
+    : BY
       collectionExpressionList
     ;
 

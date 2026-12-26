@@ -805,7 +805,7 @@ RBRACE
   deploymentInvocationAnnotation
   deploymentInvocationTarget?
   deploymentInvocationArguments?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentInvocationAnnotation
@@ -881,7 +881,7 @@ RPAREN
   : AT
   deploymentModelAnnotation
   deploymentBindingPayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentModelAnnotation
@@ -920,7 +920,7 @@ expression
   deploymentEndpointAnnotation
   identifier?
   deploymentEndpointPayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentEndpointAnnotation
@@ -947,7 +947,7 @@ deploymentInputAnnotation
 identifier
 deploymentTypedDeclaration?
 deploymentDefaultValue?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentInputAnnotation
@@ -975,7 +975,7 @@ deploymentOutputAnnotation
 identifier
 deploymentTypedDeclaration?
 deploymentDefaultValue?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentOutputAnnotation
@@ -1006,7 +1006,7 @@ deploymentOutputAnnotation
   : AT
   deploymentExecutionAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentExecutionAnnotation
@@ -1039,7 +1039,7 @@ deploymentExecutionPayload
   : AT
   deploymentScalingAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentScalingAnnotation
@@ -1055,7 +1055,7 @@ deploymentReplication
 : AT
 deploymentReplicationAnnotation
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentReplicationAnnotation
@@ -1075,7 +1075,7 @@ deploymentReplicationAnnotation
   : AT
   deploymentDistributionAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentDistributionAnnotation
@@ -1103,7 +1103,7 @@ deploymentRollout
 : AT
 deploymentRolloutAnnotation
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentRolloutAnnotation
@@ -1119,7 +1119,7 @@ deploymentLifecycle
 : AT
 deploymentLifecycleAnnotation
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentLifecycleAnnotation
@@ -1146,7 +1146,7 @@ deploymentLifecycleAnnotation
   deploymentResourceContract
   : REQUIRES
   expression
-  SEMI?
+  SEMICOLON?
   ;
 
 /* ============================================================================
@@ -1169,7 +1169,7 @@ deploymentLifecycleAnnotation
   deploymentCapabilityContract
   : CAPABILITY
   expression
-  SEMI?
+  SEMICOLON?
   ;
 
 /* ============================================================================
@@ -1180,7 +1180,7 @@ deploymentLifecycleAnnotation
 deploymentConstraintContract
 : CONSTRAINT
 expression
-SEMI?
+SEMICOLON?
 ;
 
 /* ============================================================================
@@ -1197,7 +1197,7 @@ SEMI?
   deploymentPreferenceContract
   : PREFER
   expression
-  SEMI?
+  SEMICOLON?
   ;
 
 /* ============================================================================
@@ -1215,7 +1215,7 @@ SEMI?
   deploymentHintContract
   : HINT
   expression
-  SEMI?
+  SEMICOLON?
   ;
 
 /* ============================================================================
@@ -1233,7 +1233,7 @@ SEMI?
   : AT
   deploymentSecurityAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentSecurityAnnotation
@@ -1249,7 +1249,7 @@ deploymentObservability
 : AT
 deploymentObservabilityAnnotation
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentObservabilityAnnotation
@@ -1272,7 +1272,7 @@ deploymentObservabilityAnnotation
   : AT
   deploymentInteroperabilityAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentInteroperabilityAnnotation
@@ -1295,7 +1295,7 @@ deploymentInteroperabilityAnnotation
   : AT
   deploymentConfigurationAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentConfigurationAnnotation
@@ -1317,7 +1317,7 @@ deploymentConfigurationAnnotation
   : AT
   deploymentExtensionAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentExtensionAnnotation
@@ -1406,7 +1406,7 @@ deploymentEndpointDirective
 : AT
 deploymentEndpointDirectiveName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentEndpointDirectiveName
@@ -1417,7 +1417,7 @@ deploymentModelDirective
 : AT
 deploymentModelDirectiveName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentModelDirectiveName
@@ -1428,7 +1428,7 @@ deploymentInputDirective
 : AT
 deploymentInputDirectiveName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentInputDirectiveName
@@ -1439,7 +1439,7 @@ deploymentOutputDirective
 : AT
 deploymentOutputDirectiveName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentOutputDirectiveName
@@ -1469,7 +1469,7 @@ deploymentOutputDirectiveName
   : AT
   deploymentScalePolicyName
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentScalePolicyName
@@ -1491,7 +1491,7 @@ deploymentScalePolicyName
   : AT
   deploymentResilienceName
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentResilienceName
@@ -1515,7 +1515,7 @@ deploymentResilienceName
   : AT
   deploymentVersionName
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentVersionName
@@ -1538,7 +1538,7 @@ deploymentVersionName
   : AT
   deploymentArtifactName
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentArtifactName
@@ -1565,7 +1565,7 @@ deploymentArtifactName
   : AT
   deploymentQuantumCapabilityName
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentQuantumCapabilityName
@@ -1592,7 +1592,7 @@ deploymentHardwareCapability
 : AT
 deploymentHardwareCapabilityName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentHardwareCapabilityName
@@ -1608,7 +1608,7 @@ deploymentDistributedCapability
 : AT
 deploymentDistributedCapabilityName
 deploymentDirectivePayload?
-SEMI?
+SEMICOLON?
 ;
 
 deploymentDistributedCapabilityName
@@ -1691,7 +1691,7 @@ RBRACE
   : AT
   deploymentEnvironmentAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentEnvironmentAnnotation
@@ -1714,7 +1714,7 @@ deploymentEnvironmentAnnotation
   deploymentServiceAnnotation
   identifier?
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentServiceAnnotation
@@ -1737,7 +1737,7 @@ deploymentServiceAnnotation
   deploymentDataAnnotation
   identifier?
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentDataAnnotation
@@ -1759,7 +1759,7 @@ deploymentDataAnnotation
   : AT
   deploymentCheckAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentCheckAnnotation
@@ -1809,7 +1809,7 @@ RBRACE
   : AT
   deploymentPortabilityAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentPortabilityAnnotation
@@ -1831,7 +1831,7 @@ deploymentPortabilityAnnotation
   : AT
   deploymentDeterminismAnnotation
   deploymentDirectivePayload?
-  SEMI?
+  SEMICOLON?
   ;
 
 deploymentDeterminismAnnotation

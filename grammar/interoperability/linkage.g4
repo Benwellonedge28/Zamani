@@ -1602,7 +1602,7 @@ import
  * Linkage is metadata, not executable computation.
  */
 interoperabilityLinkageReference
-    : STRING_LITERAL
+    : STRING
     | qualifiedName
     ;
 

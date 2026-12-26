@@ -777,7 +777,7 @@ options {
  * result from any construct.
  */
 hdlGenerateDeclaration
-    : K_GENERATE
+    : GENERATE
       hdlGenerateConstruct
     ;
 
@@ -814,7 +814,7 @@ hdlGenerateConstruct
  * No iteration count is encoded in the grammar.
  */
 hdlGenerateFor
-    : K_FOR
+    : FOR
       LPAREN
       hdlGenerateForInitializer
       SEMICOLON
@@ -917,7 +917,7 @@ hdlGenerateForUpdate
  * without introducing a separate conditional-expression grammar.
  */
 hdlGenerateIf
-    : K_IF
+    : IF
       hdlExpression
       hdlGenerateBlock
       hdlGenerateElse?
@@ -925,7 +925,7 @@ hdlGenerateIf
 
 
 hdlGenerateElse
-    : K_ELSE
+    : ELSE
       (
           hdlGenerateIf
         | hdlGenerateBlock

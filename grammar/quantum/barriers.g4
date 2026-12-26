@@ -1522,5 +1522,5 @@ quantumBarrierReference
  * supports that range form.
  */
 quantumBarrierSelector
-    : LBRACK expression RBRACK
+    : LBRACKET expression RBRACKET
     ;

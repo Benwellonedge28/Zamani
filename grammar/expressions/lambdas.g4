@@ -568,7 +568,7 @@ lambdaParameterClause
  *     |x| -> Int x + 1
  */
 lambdaReturnTypeClause
-    : ARROW typeExpression
+    : THIN_ARROW typeExpression
     ;
 
 

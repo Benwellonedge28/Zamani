@@ -516,7 +516,7 @@ options {
 
 hdlSignalDeclaration
     : attribute*
-      K_SIGNAL
+      SIGNAL
       hdlSignalDeclarationList
       SEMICOLON
     ;

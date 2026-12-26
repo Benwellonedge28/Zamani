@@ -667,7 +667,7 @@ compileArtifactProperty
     : compileArtifactPropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -777,7 +777,7 @@ compileArtifactPropertyName
  */
 
 compileArtifactRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
@@ -800,7 +800,7 @@ compileArtifactRequirement
  */
 
 compileArtifactConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
@@ -816,7 +816,7 @@ compileArtifactConstraint
  */
 
 compileArtifactPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
@@ -831,7 +831,7 @@ compileArtifactPreference
  */
 
 compileArtifactHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;
 
 
@@ -1759,7 +1759,7 @@ compileArtifactProperty
     : compileArtifactPropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1796,20 +1796,20 @@ compileArtifactEntry
 
 
 compileArtifactRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
 compileArtifactConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
 compileArtifactPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
 compileArtifactHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;

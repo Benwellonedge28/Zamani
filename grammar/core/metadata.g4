@@ -796,8 +796,8 @@ metadataValue
 metadataLiteral
     : INTEGER
     | FLOAT
-    | STRING_LITERAL
-    | CHARACTER_LITERAL
+    | STRING
+    | CHAR
     | TRUE
     | FALSE
     | QUANTUM_LITERAL
@@ -847,7 +847,7 @@ metadataReference
 
 metadataKey
     : qualifiedName
-    | STRING_LITERAL
+    | STRING
     ;
 
 

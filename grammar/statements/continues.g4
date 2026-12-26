@@ -930,5 +930,5 @@ options {
 }
 
 continueStatement
-    : K_CONTINUE SEMICOLON
+    : CONTINUE SEMICOLON
     ;

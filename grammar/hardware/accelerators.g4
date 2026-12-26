@@ -452,7 +452,7 @@ import Expressions;
 
 hardwareAcceleratorDeclaration
     : hardwareAcceleratorAttribute*
-      K_ACCELERATOR
+      ACCELERATOR
       IDENTIFIER
       hardwareAcceleratorGenericParameters?
       hardwareAcceleratorKind?
@@ -508,14 +508,14 @@ hardwareAcceleratorAttributeArgumentList
  */
 
 hardwareAcceleratorGenericParameters
-    : LT
+    : LESS
       hardwareAcceleratorGenericParameter
       (
           COMMA
           hardwareAcceleratorGenericParameter
       )*
       COMMA?
-      GT
+      GREATER
     ;
 
 hardwareAcceleratorGenericParameter
@@ -635,7 +635,7 @@ hardwareAcceleratorBodyItem
  */
 
 hardwareAcceleratorCapabilityDeclaration
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareAcceleratorQualifiedName
       (
           ASSIGN
@@ -661,7 +661,7 @@ hardwareAcceleratorCapabilityDeclaration
  */
 
 hardwareAcceleratorRequirementDeclaration
-    : K_REQUIRES
+    : REQUIRES
       expression
       SEMICOLON
     ;
@@ -685,7 +685,7 @@ hardwareAcceleratorRequirementDeclaration
  */
 
 hardwareAcceleratorResourceDeclaration
-    : K_RESOURCE
+    : RESOURCE
       hardwareAcceleratorQualifiedName
       (
           ASSIGN
@@ -703,7 +703,7 @@ hardwareAcceleratorResourceDeclaration
  */
 
 hardwareAcceleratorConstraintDeclaration
-    : K_CONSTRAINT
+    : CONSTRAINT
       expression
       SEMICOLON
     ;
@@ -721,7 +721,7 @@ hardwareAcceleratorConstraintDeclaration
  */
 
 hardwareAcceleratorPreferenceDeclaration
-    : K_PREFER
+    : PREFER
       expression
       SEMICOLON
     ;
@@ -737,7 +737,7 @@ hardwareAcceleratorPreferenceDeclaration
  */
 
 hardwareAcceleratorHintDeclaration
-    : K_HINT
+    : HINT
       expression
       SEMICOLON
     ;
@@ -768,7 +768,7 @@ hardwareAcceleratorHintDeclaration
  */
 
 hardwareAcceleratorTargetClause
-    : K_TARGET
+    : TARGET
       (
           ASSIGN
       )?
@@ -789,7 +789,7 @@ hardwareAcceleratorTargetClause
  */
 
 hardwareAcceleratorInterfaceDeclaration
-    : K_INTERFACE
+    : INTERFACE
       IDENTIFIER
       hardwareAcceleratorGenericParameters?
       hardwareAcceleratorExtendsClause?
@@ -799,7 +799,7 @@ hardwareAcceleratorInterfaceDeclaration
     ;
 
 hardwareAcceleratorExtendsClause
-    : K_EXTENDS
+    : EXTENDS
       hardwareAcceleratorQualifiedName
       (
           COMMA
@@ -835,9 +835,9 @@ hardwareAcceleratorPortDeclaration
     ;
 
 hardwareAcceleratorPortDirection
-    : K_INPUT
-    | K_OUTPUT
-    | K_INOUT
+    : INPUT
+    | OUTPUT
+    | INOUT
     ;
 
 hardwareAcceleratorPortType
@@ -882,7 +882,7 @@ hardwareAcceleratorPortPropertyBlock
  */
 
 hardwareAcceleratorOperationDeclaration
-    : K_FN
+    : FN
       IDENTIFIER
       hardwareAcceleratorGenericParameters?
       LPAREN

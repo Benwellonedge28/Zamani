@@ -793,7 +793,7 @@ compileProfileMember
  */
 
 compileProfileReference
-    : USE_PROFILE qualifiedName SEMI?
+    : USE_PROFILE qualifiedName SEMICOLON?
     ;
 
 
@@ -992,7 +992,7 @@ compileProfileTarget
 compileProfileOption
     : OPTION identifier
       (ASSIGN expression)?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1013,7 +1013,7 @@ compileProfileProperty
     : compileProfilePropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1040,7 +1040,7 @@ compileProfilePropertyEntry
     : compileProfilePropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

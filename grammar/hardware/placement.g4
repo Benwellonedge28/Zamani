@@ -617,7 +617,7 @@ import
 placementDeclaration
     : placementAnnotation*
       placementVisibility?
-      PLACEMENT
+      PLACEMENT_KW
       qualifiedName
       placementParameterList?
       LBRACE
@@ -705,7 +705,7 @@ placementItem
 placementBinding
     : placementBindingVerb
       qualifiedName
-      TO
+      TO_KW
       placementLocation
       SEMICOLON
     ;
@@ -769,7 +769,7 @@ placementGroup
 
 placementGroupMode
     : PACK
-    | SPREAD
+    | ELLIPSIS
     | BALANCED
     | DENSE
     | SPARSE

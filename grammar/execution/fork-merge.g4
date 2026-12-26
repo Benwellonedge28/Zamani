@@ -273,7 +273,7 @@ mergeArguments
  */
 mergeBody
     : block
-    | SEMI
+    | SEMICOLON
     ;
 
 

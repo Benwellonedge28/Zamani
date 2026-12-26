@@ -240,7 +240,7 @@ sourcePrologue
  */
 
 sourceDirective
-    : directiveName directiveArguments? SEMI?
+    : directiveName directiveArguments? SEMICOLON?
     ;
 
 
@@ -482,9 +482,7 @@ qualifiedName
     : identifier (DOUBLE_COLON identifier)*
     ;
 
-identifier
-    : IDENTIFIER
-    ;
+/* identifier: placeholder removed; owned by compile/code-generation.g4 */
 
 
 /*
@@ -523,7 +521,7 @@ moduleBody
     ;
 
 importDeclaration
-    : IMPORT importTarget importSource? SEMI?
+    : IMPORT importTarget importSource? SEMICOLON?
     ;
 
 importTarget
@@ -545,7 +543,7 @@ importSource
     ;
 
 exportDeclaration
-    : EXPORT exportTarget exportSource? SEMI?
+    : EXPORT exportTarget exportSource? SEMICOLON?
     ;
 
 exportTarget
@@ -567,7 +565,7 @@ exportSource
     ;
 
 useDeclaration
-    : USE qualifiedName (AS identifier)? SEMI?
+    : USE qualifiedName (AS identifier)? SEMICOLON?
     ;
 
 packageDeclaration
@@ -575,7 +573,7 @@ packageDeclaration
     ;
 
 packageField
-    : identifier COLON expression SEMI?
+    : identifier COLON expression SEMICOLON?
     ;
 
 
@@ -590,53 +588,29 @@ packageField
  * ---------------------------------------------------------------------------
  */
 
-functionDeclaration
-    : FUNCTION_DECLARATION
-    ;
+/* functionDeclaration: placeholder removed; owned by functions/functions.g4 */
 
-structDeclaration
-    : STRUCT_DECLARATION
-    ;
+/* structDeclaration: placeholder removed; owned by declarations/structs.g4 */
 
-enumDeclaration
-    : ENUM_DECLARATION
-    ;
+/* enumDeclaration: placeholder removed; owned by declarations/enums.g4 */
 
-traitDeclaration
-    : TRAIT_DECLARATION
-    ;
+/* traitDeclaration: placeholder removed; owned by declarations/traits.g4 */
 
-implDeclaration
-    : IMPL_DECLARATION
-    ;
+/* implDeclaration: placeholder removed; owned by statements/declarations.g4 */
 
-classDeclaration
-    : CLASS_DECLARATION
-    ;
+/* classDeclaration: placeholder removed; owned by declarations/classes.g4 */
 
-interfaceDeclaration
-    : INTERFACE_DECLARATION
-    ;
+/* interfaceDeclaration: placeholder removed; owned by declarations/interfaces.g4 */
 
-recordDeclaration
-    : RECORD_DECLARATION
-    ;
+/* recordDeclaration: placeholder removed; owned by declarations/records.g4 */
 
-unionDeclaration
-    : UNION_DECLARATION
-    ;
+/* unionDeclaration: placeholder removed; owned by declarations/unions.g4 */
 
-typeAliasDeclaration
-    : TYPE_ALIAS_DECLARATION
-    ;
+/* typeAliasDeclaration: placeholder removed; owned by declarations/aliases.g4 */
 
-constantDeclaration
-    : CONSTANT_DECLARATION
-    ;
+/* constantDeclaration: placeholder removed; owned by declarations/constants.g4 */
 
-variableDeclaration
-    : VARIABLE_DECLARATION
-    ;
+/* variableDeclaration: placeholder removed; owned by declarations/variables.g4 */
 
 
 /*
@@ -652,21 +626,13 @@ variableDeclaration
  * ---------------------------------------------------------------------------
  */
 
-effectDeclaration
-    : EFFECT_DECLARATION
-    ;
+/* effectDeclaration: placeholder removed; owned by effects/effect-declarations.g4 */
 
-capabilityDeclaration
-    : CAPABILITY_DECLARATION
-    ;
+/* capabilityDeclaration: placeholder removed; owned by core/capabilities.g4 */
 
-resourceDeclaration
-    : RESOURCE_DECLARATION
-    ;
+/* resourceDeclaration: placeholder removed; owned by declarations/resources.g4 */
 
-requirementDeclaration
-    : REQUIREMENT_DECLARATION
-    ;
+/* requirementDeclaration: placeholder removed; owned by core/requirements.g4 */
 
 constraintDeclaration
     : CONSTRAINT_DECLARATION
@@ -676,9 +642,7 @@ preferenceDeclaration
     : PREFERENCE_DECLARATION
     ;
 
-targetDeclaration
-    : TARGET_DECLARATION
-    ;
+/* targetDeclaration: placeholder removed; owned by compile/target.g4 */
 
 
 /*
@@ -703,45 +667,28 @@ targetDeclaration
  * ---------------------------------------------------------------------------
  */
 
-quantumDeclaration
-    : QUANTUM_DECLARATION
-    ;
+/* quantumDeclaration: placeholder removed; owned by quantum/quantum.g4 */
 
-hardwareDeclaration
-    : HARDWARE_DECLARATION
-    ;
+/* hardwareDeclaration: placeholder removed; owned by hardware/hardware.g4 */
 
-hdlDeclaration
-    : HDL_DECLARATION
-    ;
+/* hdlDeclaration: placeholder removed; owned by hdl/hdl.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 classicalDeclaration
-    : CLASSICAL_DECLARATION
+    : classicalConstruct
     ;
 
-hybridDeclaration
-    : HYBRID_DECLARATION
-    ;
+/* hybridDeclaration: placeholder removed; owned by hybrid/hybrid.g4 */
 
-distributedDeclaration
-    : DISTRIBUTED_DECLARATION
-    ;
+/* distributedDeclaration: placeholder removed; owned by distributed/distributed.g4 */
 
-dataDeclaration
-    : DATA_DECLARATION
-    ;
+/* dataDeclaration: placeholder removed; owned by data/data.g4 */
 
-aiDeclaration
-    : AI_DECLARATION
-    ;
+/* aiDeclaration: placeholder removed; owned by statements/declarations.g4 */
 
-networkingDeclaration
-    : NETWORKING_DECLARATION
-    ;
+/* networkingDeclaration: placeholder removed; owned by networking/networking.g4 */
 
-securityDeclaration
-    : SECURITY_DECLARATION
-    ;
+/* securityDeclaration: placeholder removed; owned by security/security.g4 */
 
 
 /*
@@ -754,17 +701,14 @@ externDeclaration
     : EXTERN_DECLARATION
     ;
 
+/* Was a placeholder token; delegates to the owning rule. */
 foreignDeclaration
-    : FOREIGN_DECLARATION
+    : foreignFunctionDeclaration
     ;
 
-macroDeclaration
-    : MACRO_DECLARATION
-    ;
+/* macroDeclaration: placeholder removed; owned by macros/declarations.g4 */
 
-dialectDeclaration
-    : DIALECT_DECLARATION
-    ;
+/* dialectDeclaration: placeholder removed; owned by dialects/dialect.g4 */
 
 languageDeclaration
     : LANGUAGE_DECLARATION
@@ -777,13 +721,9 @@ languageDeclaration
  * ---------------------------------------------------------------------------
  */
 
-compileDeclaration
-    : COMPILE_DECLARATION
-    ;
+/* compileDeclaration: placeholder removed; owned by compile/compile.g4 */
 
-executionDeclaration
-    : EXECUTION_DECLARATION
-    ;
+/* executionDeclaration: placeholder removed; owned by execution/execution.g4 */
 
 
 /*
@@ -792,121 +732,95 @@ executionDeclaration
  * ============================================================================
  */
 
+/* Was a placeholder token; delegates to the owning rule. */
 variableStatement
-    : VARIABLE_STATEMENT
+    : variableDeclaration
     ;
 
+/* Was a placeholder token; delegates to the owning rule. */
 constantStatement
-    : CONSTANT_STATEMENT
+    : constantDeclaration
     ;
 
-expressionStatement
-    : EXPRESSION_STATEMENT
-    ;
+/* expressionStatement: placeholder removed; owned by statements/statements.g4 */
 
-returnStatement
-    : RETURN_STATEMENT
-    ;
+/* returnStatement: placeholder removed; owned by statements/returns.g4 */
 
-breakStatement
-    : BREAK_STATEMENT
-    ;
+/* breakStatement: placeholder removed; owned by statements/breaks.g4 */
 
-continueStatement
-    : CONTINUE_STATEMENT
-    ;
+/* continueStatement: placeholder removed; owned by statements/continues.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 yieldStatement
-    : YIELD_STATEMENT
+    : YIELD expression? SEMICOLON
     ;
 
-ifStatement
-    : IF_STATEMENT
-    ;
+/* ifStatement: placeholder removed; owned by statements/conditionals.g4 */
 
-whileStatement
-    : WHILE_STATEMENT
-    ;
+/* whileStatement: placeholder removed; owned by statements/loops.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 doWhileStatement
-    : DO_WHILE_STATEMENT
+    : loopStatement
     ;
 
-forStatement
-    : FOR_STATEMENT
-    ;
+/* forStatement: placeholder removed; owned by statements/loops.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 forallStatement
-    : FORALL_STATEMENT
+    : forStatement
     ;
 
+/* Was a placeholder token; delegates to the owning rule. */
 foreachStatement
-    : FOREACH_STATEMENT
+    : forStatement
     ;
 
-matchStatement
-    : MATCH_STATEMENT
-    ;
+/* matchStatement: placeholder removed; owned by statements/pattern-matching.g4 */
 
-tryStatement
-    : TRY_STATEMENT
-    ;
+/* tryStatement: placeholder removed; owned by statements/control-flow.g4 */
 
-throwStatement
-    : THROW_STATEMENT
-    ;
+/* throwStatement: placeholder removed; owned by statements/exceptions.g4 */
 
-handleStatement
-    : HANDLE_STATEMENT
-    ;
+/* handleStatement: placeholder removed; owned by effects/effect-handling.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 blockStatement
-    : BLOCK_STATEMENT
+    : block
     ;
 
-quantumStatement
-    : QUANTUM_STATEMENT
-    ;
+/* quantumStatement: placeholder removed; owned by quantum/quantum.g4 */
 
-hardwareStatement
-    : HARDWARE_STATEMENT
-    ;
+/* hardwareStatement: placeholder removed; owned by hardware/hardware.g4 */
 
-hdlStatement
-    : HDL_STATEMENT
-    ;
+/* hdlStatement: placeholder removed; owned by hdl/hdl.g4 */
 
-hybridStatement
-    : HYBRID_STATEMENT
-    ;
+/* hybridStatement: placeholder removed; owned by hybrid/hybrid.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 concurrentStatement
-    : CONCURRENT_STATEMENT
+    : concurrencyStatementConstruct
     ;
 
-distributedStatement
-    : DISTRIBUTED_STATEMENT
-    ;
+/* distributedStatement: placeholder removed; owned by distributed/distributed.g4 */
 
 temporalStatement
     : TEMPORAL_STATEMENT
     ;
 
+/* Was a placeholder token; delegates to the owning rule. */
 compileStatement
-    : COMPILE_STATEMENT
+    : compileDeclaration
     ;
 
-executionStatement
-    : EXECUTION_STATEMENT
-    ;
+/* executionStatement: placeholder removed; owned by execution/execution.g4 */
 
+/* Was a placeholder token; delegates to the owning rule. */
 unsafeSourceBlock
-    : UNSAFE_SOURCE_BLOCK
+    : unsafeStatement
     ;
 
-emptyStatement
-    : SEMI
-    ;
+/* emptyStatement: placeholder removed; owned by statements/statements.g4 */
 
 
 /*
@@ -923,12 +837,10 @@ argumentList
     : expression (COMMA expression)* COMMA?
     ;
 
-expression
-    : EXPRESSION
-    ;
+/* expression: placeholder removed; owned by expressions/expressions.g4 */
 
 stringLiteral
-    : STRING_LITERAL
+    : STRING
     ;
 
 

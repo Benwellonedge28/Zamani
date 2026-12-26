@@ -891,7 +891,7 @@ import Names, Expressions;
  * declaration is permitted.
  */
 distributedContractDeclaration
-    : K_CONTRACT
+    : CONTRACT
       identifier
       distributedContractBody
     ;
@@ -933,7 +933,7 @@ distributedContractItem
  * A precondition/requirement.
  */
 distributedRequiresClause
-    : K_REQUIRES
+    : REQUIRES
       LPAREN
       expression
       RPAREN
@@ -949,7 +949,7 @@ distributedRequiresClause
  * A postcondition/guarantee about successful completion.
  */
 distributedEnsuresClause
-    : K_ENSURES
+    : ENSURES
       LPAREN
       expression
       RPAREN
@@ -965,7 +965,7 @@ distributedEnsuresClause
  * A condition that remains valid according to the semantic contract model.
  */
 distributedInvariantClause
-    : K_INVARIANT
+    : INVARIANT
       LPAREN
       expression
       RPAREN
@@ -981,7 +981,7 @@ distributedInvariantClause
  * A positive semantic guarantee.
  */
 distributedGuaranteesClause
-    : K_GUARANTEES
+    : GUARANTEES
       LPAREN
       expression
       RPAREN

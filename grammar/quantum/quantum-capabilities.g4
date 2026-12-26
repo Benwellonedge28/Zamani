@@ -426,7 +426,7 @@ quantumCapabilityReference
  * This rule does not enumerate capability names.
  */
 quantumCapabilityNamespace
-    : K_QUANTUM
+    : QUANTUM
       DOUBLE_COLON
     ;
 
@@ -524,7 +524,7 @@ quantumCapabilityList
  * This rule does NOT perform capability discovery.
  */
 quantumCapabilityRequirement
-    : K_REQUIRES
+    : REQUIRES
       quantumCapabilityList
       SEMICOLON
     ;
@@ -543,7 +543,7 @@ quantumCapabilityRequirement
  * The enclosing declaration determines the semantic meaning of the clause.
  */
 quantumCapabilityClause
-    : K_WITH
+    : WITH
       quantumCapabilityList
     ;
 
@@ -674,8 +674,8 @@ quantumCapabilityExpression
  * imported, provided, or merely referenced.
  */
 quantumCapabilityDeclaration
-    : K_QUANTUM
-      K_CAPABILITY
+    : QUANTUM
+      CAPABILITY
       quantumCapabilityReferenceWithVersion
       SEMICOLON
     ;
@@ -697,10 +697,10 @@ quantumCapabilityDeclaration
  * It does not allocate or discover anything.
  */
 quantumCapabilityBinding
-    : K_QUANTUM
-      K_CAPABILITY
+    : QUANTUM
+      CAPABILITY
       IDENTIFIER
-      EQUAL
+      ASSIGN
       quantumCapabilityReferenceWithVersion
       SEMICOLON
     ;
@@ -725,8 +725,8 @@ quantumCapabilityBinding
  * There is no finite number of entries.
  */
 quantumCapabilityRequirementBlock
-    : K_QUANTUM
-      K_CAPABILITIES
+    : QUANTUM
+      CAPABILITIES
       LBRACE
       quantumCapabilityRequirement*
       RBRACE
@@ -749,7 +749,7 @@ quantumCapabilityRequirementBlock
  * The semantic meaning is owned by the resource/target/policy layer.
  */
 quantumCapabilityPreference
-    : K_PREFER
+    : PREFER
       quantumCapabilityList
       SEMICOLON
     ;
@@ -767,7 +767,7 @@ quantumCapabilityPreference
  * Whether fallback behavior exists is a semantic question.
  */
 quantumCapabilityOptional
-    : K_OPTIONAL
+    : OPTIONAL
       quantumCapabilityList
       SEMICOLON
     ;
@@ -787,7 +787,7 @@ quantumCapabilityOptional
  * It does not determine whether a target satisfies the condition.
  */
 quantumCapabilityNegation
-    : K_NOT
+    : NOT
       quantumCapabilityPredicate
     ;
 
@@ -819,7 +819,7 @@ quantumCapabilityCondition
 quantumCapabilityConditionList
     : quantumCapabilityCondition
       (
-          K_AND
+          AND
           quantumCapabilityCondition
       )*
     ;

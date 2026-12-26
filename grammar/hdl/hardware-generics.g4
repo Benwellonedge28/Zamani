@@ -298,7 +298,7 @@ options {
  */
 
 hardwareGenericParameters
-    : LT hardwareGenericParameterList? GT
+    : LESS hardwareGenericParameterList? GREATER
     ;
 
 
@@ -482,7 +482,7 @@ hardwareGenericAttributes
  */
 
 hardwareGenericArguments
-    : LT hardwareGenericArgumentList? GT
+    : LESS hardwareGenericArgumentList? GREATER
     ;
 
 
@@ -659,7 +659,7 @@ hardwareGenericSpecialization
  */
 
 hardwareNamedGenericArguments
-    : LT hardwareNamedGenericArgumentList? GT
+    : LESS hardwareNamedGenericArgumentList? GREATER
     ;
 
 
@@ -688,7 +688,7 @@ hardwareNamedGenericArgument
  */
 
 hardwarePositionalGenericArguments
-    : LT hardwarePositionalGenericArgumentList? GT
+    : LESS hardwarePositionalGenericArgumentList? GREATER
     ;
 
 

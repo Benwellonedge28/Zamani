@@ -378,7 +378,7 @@ pattern
  * Ownership of the underscore token remains with the lexer.
  */
 wildcardPattern
-    : UNDERSCORE
+    : '_'
     ;
 
 
@@ -554,8 +554,8 @@ enumPattern
  * may be introduced here.
  */
 rangePattern
-    : expression RANGE_EXCLUSIVE expression
-    | expression RANGE_INCLUSIVE expression
+    : expression DOT_DOT expression
+    | expression DOT_DOT_EQ expression
     ;
 
 

@@ -549,7 +549,7 @@ topologyGroupMember
 topologyRelationshipDeclaration
     : CONNECT
       topologyEndpoint
-      TO
+      TO_KW
       topologyEndpoint
       topologyRelationshipDirection?
       topologyRelationshipCondition?

@@ -739,13 +739,13 @@ modifierValueClause
 
 modifierValue
     : qualifiedName
-    | INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
-    | BOOLEAN_LITERAL
-    | NIL_LITERAL
+    | INTEGER
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
+    | ( TRUE | FALSE )
+    | NONE
     | COMPLEX_LITERAL
     | DURATION_LITERAL
     | SIZE_LITERAL
@@ -1643,13 +1643,13 @@ modifierValueClause
 
 modifierValue
     : qualifiedName
-    | INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
-    | BOOLEAN_LITERAL
-    | NIL_LITERAL
+    | INTEGER
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
+    | ( TRUE | FALSE )
+    | NONE
     | COMPLEX_LITERAL
     | DURATION_LITERAL
     | SIZE_LITERAL

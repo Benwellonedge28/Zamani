@@ -1020,7 +1020,7 @@ SEMICOLON
 * No new operator is introduced here.
   */
   nodeDependencyOperator
-  : ARROW
+  : THIN_ARROW
   | FAT_ARROW
   ;
 

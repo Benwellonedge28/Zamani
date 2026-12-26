@@ -689,7 +689,7 @@ crossCompilationEntry
  */
 
 crossCompilationRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
@@ -712,7 +712,7 @@ crossCompilationRequirement
  */
 
 crossCompilationConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
@@ -728,7 +728,7 @@ crossCompilationConstraint
  */
 
 crossCompilationPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
@@ -741,7 +741,7 @@ crossCompilationPreference
  */
 
 crossCompilationHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;
 
 
@@ -766,7 +766,7 @@ crossCompilationHint
  */
 
 crossCompilationCapability
-    : CAPABILITY expression SEMI?
+    : CAPABILITY expression SEMICOLON?
     ;
 
 
@@ -789,8 +789,8 @@ crossCompilationCapability
  */
 
 crossCompilationResource
-    : RESOURCE expression SEMI?
-    | RESOURCES expression SEMI?
+    : RESOURCE expression SEMICOLON?
+    | RESOURCES expression SEMICOLON?
     ;
 
 
@@ -819,7 +819,7 @@ crossCompilationResource
  */
 
 crossCompilationArtifact
-    : ARTIFACT crossCompilationArtifactValue SEMI?
+    : ARTIFACT crossCompilationArtifactValue SEMICOLON?
     ;
 
 crossCompilationArtifactValue
@@ -841,7 +841,7 @@ crossCompilationArtifactValue
  */
 
 crossCompilationProfile
-    : PROFILE qualifiedName SEMI?
+    : PROFILE qualifiedName SEMICOLON?
     ;
 
 
@@ -862,7 +862,7 @@ crossCompilationProfile
  */
 
 crossCompilationSpecialization
-    : SPECIALIZATION expression SEMI?
+    : SPECIALIZATION expression SEMICOLON?
     ;
 
 
@@ -883,7 +883,7 @@ crossCompilationSpecialization
  */
 
 crossCompilationOptimization
-    : OPTIMIZE expression SEMI?
+    : OPTIMIZE expression SEMICOLON?
     ;
 
 
@@ -900,7 +900,7 @@ crossCompilationOptimization
  */
 
 crossCompilationReproducibility
-    : REPRODUCIBLE expression SEMI?
+    : REPRODUCIBLE expression SEMICOLON?
     ;
 
 
@@ -919,7 +919,7 @@ crossCompilationReproducibility
  */
 
 crossCompilationDeterminism
-    : DETERMINISTIC expression SEMI?
+    : DETERMINISTIC expression SEMICOLON?
     ;
 
 
@@ -962,7 +962,7 @@ crossCompilationDeterminism
 crossCompilationProperty
     : PROPERTY crossCompilationPropertyName
       crossCompilationPropertyValue?
-      SEMI?
+      SEMICOLON?
     ;
 
 crossCompilationPropertyName
@@ -984,7 +984,7 @@ crossCompilationPropertyEntry
     : crossCompilationPropertyName
       (ASSIGN | COLON)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

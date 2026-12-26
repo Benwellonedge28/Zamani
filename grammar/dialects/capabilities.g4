@@ -823,7 +823,7 @@ dialectCapabilityBlock
  */
 dialectCapabilityBlockMember
     : dialectCapabilityDeclaration
-    | dialectCapabilityReference SEMI
+    | dialectCapabilityReference SEMICOLON
     ;
 
 

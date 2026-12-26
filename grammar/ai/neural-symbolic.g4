@@ -971,7 +971,7 @@ symbolicBinding
 neuralSymbolicComposition
     : NEURAL_SYMBOLIC
       expression
-      ARROW
+      THIN_ARROW
       expression
       neuralSymbolicClause*
       SEMICOLON?

@@ -903,7 +903,7 @@ trustRelationshipDeclaration
       trustSourceClause
       trustTargetClause
       trustRelationshipBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -971,14 +971,14 @@ trustRequirementDeclaration
       REQUIRES
       identifier?
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
 trustRequirementMember
     : REQUIRES
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -999,14 +999,14 @@ trustPreferenceDeclaration
       PREFER
       identifier?
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
 trustPreferenceMember
     : PREFER
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1027,7 +1027,7 @@ trustAssertionDeclaration
       identifier?
       trustAssertionTarget
       trustAssertionBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1118,7 +1118,7 @@ trustRequirementReference
 trustConditionClause
     : WHEN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1145,7 +1145,7 @@ trustConditionClause
 trustScopeClause
     : IN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1171,7 +1171,7 @@ trustScopeClause
 trustEvidenceClause
     : WITH
       trustEvidenceList
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1212,7 +1212,7 @@ trustEvidence
 trustPropertyClause
     : USE
       trustPropertyList
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1264,7 +1264,7 @@ trustProperty
 trustStatusClause
     : AS
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1293,7 +1293,7 @@ trustStatusClause
 trustCompositionClause
     : EXTENDS
       trustReferenceList
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1324,7 +1324,7 @@ trustCompositionClause
 trustExtensionClause
     : USE
       trustExtensionReferenceList
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1354,7 +1354,7 @@ trustExtensionReference
 trustAssertionMember
     : ASSERT
       trustAssertionMemberTarget
-      SEMI?
+      SEMICOLON?
     ;
 
 

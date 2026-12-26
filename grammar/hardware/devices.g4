@@ -224,7 +224,7 @@ deviceDeclaration
     : deviceAnnotation*
       deviceVisibility?
       deviceModifier*
-      K_DEVICE
+      DEVICE
       IDENTIFIER
       deviceGenericParameters?
       deviceClassClause?
@@ -242,10 +242,10 @@ deviceDeclaration
 // ============================================================================
 
 deviceVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 
@@ -259,13 +259,13 @@ deviceVisibility
 //
 
 deviceModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -291,9 +291,9 @@ deviceAnnotationArguments
 
 deviceAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | deviceQualifiedName
     | deviceExpression
     ;
@@ -313,9 +313,9 @@ deviceAnnotationArgument
 //
 
 deviceGenericParameters
-    : LT deviceGenericParameter
+    : LESS deviceGenericParameter
       (COMMA deviceGenericParameter)*
-      GT
+      GREATER
     ;
 
 deviceGenericParameter
@@ -350,7 +350,7 @@ deviceGenericDefault
 //
 
 deviceClassClause
-    : K_CLASS deviceQualifiedName
+    : CLASS deviceQualifiedName
     ;
 
 
@@ -393,9 +393,9 @@ deviceMember
 //
 
 deviceIdentityMember
-    : K_ID ASSIGN deviceExpression SEMICOLON
-    | K_NAME ASSIGN STRING_LITERAL SEMICOLON
-    | K_VERSION ASSIGN deviceExpression SEMICOLON
+    : ID ASSIGN deviceExpression SEMICOLON
+    | NAME ASSIGN STRING SEMICOLON
+    | VERSION_KW ASSIGN deviceExpression SEMICOLON
     ;
 
 
@@ -409,7 +409,7 @@ deviceIdentityMember
 //
 
 deviceInterfaceMember
-    : K_INTERFACE deviceQualifiedName
+    : INTERFACE deviceQualifiedName
       deviceInterfaceArguments?
       SEMICOLON
     ;
@@ -433,14 +433,14 @@ deviceInterfaceArguments
 //
 
 deviceCapabilityClause
-    : K_CAPABILITY
+    : CAPABILITY
       LBRACE
       deviceCapabilityEntry*
       RBRACE
     ;
 
 deviceCapabilityMember
-    : K_CAPABILITY
+    : CAPABILITY
       deviceCapabilityReference
       deviceCapabilityArguments?
       SEMICOLON
@@ -471,14 +471,14 @@ deviceCapabilityArguments
 //
 
 deviceRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       LBRACE
       deviceRequirementEntry*
       RBRACE
     ;
 
 deviceRequirementMember
-    : K_REQUIRES
+    : REQUIRES
       deviceRequirementExpression
       SEMICOLON
     ;
@@ -514,14 +514,14 @@ deviceRequirementExpression
 //
 
 deviceResourceClause
-    : K_RESOURCE
+    : RESOURCE
       LBRACE
       deviceResourceEntry*
       RBRACE
     ;
 
 deviceResourceMember
-    : K_RESOURCE
+    : RESOURCE
       deviceResourceReference
       deviceResourceValue?
       SEMICOLON
@@ -554,14 +554,14 @@ deviceResourceValue
 //
 
 deviceConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       LBRACE
       deviceConstraintEntry*
       RBRACE
     ;
 
 deviceConstraintMember
-    : K_CONSTRAINT
+    : CONSTRAINT
       deviceConstraintExpression
       SEMICOLON
     ;
@@ -588,14 +588,14 @@ deviceConstraintExpression
 //
 
 devicePreferenceClause
-    : K_PREFER
+    : PREFER
       LBRACE
       devicePreferenceEntry*
       RBRACE
     ;
 
 devicePreferenceMember
-    : K_PREFER
+    : PREFER
       devicePreferenceExpression
       SEMICOLON
     ;
@@ -624,7 +624,7 @@ devicePreferenceExpression
 //
 
 deviceTargetMember
-    : K_TARGET
+    : TARGET
       deviceTargetExpression
       SEMICOLON
     ;
@@ -678,7 +678,7 @@ devicePropertyMember
 //
 
 deviceParameterMember
-    : K_PARAMETER
+    : PARAMETER
       IDENTIFIER
       deviceTypeAnnotation?
       deviceParameterDefault?
@@ -690,7 +690,7 @@ deviceParameterDefault
     ;
 
 deviceGenericMember
-    : K_TYPE
+    : TYPE
       IDENTIFIER
       (ASSIGN deviceTypeExpression)?
       SEMICOLON
@@ -713,13 +713,13 @@ deviceRelationshipMember
     ;
 
 deviceRelationshipKeyword
-    : K_PARENT
-    | K_CHILD
-    | K_COMPOSES
-    | K_CONTAINS
-    | K_DEPENDS
-    | K_REQUIRES
-    | K_PROVIDES
+    : PARENT
+    | CHILD
+    | COMPOSES
+    | CONTAINS
+    | DEPENDS
+    | REQUIRES
+    | PROVIDES
     ;
 
 
@@ -733,7 +733,7 @@ deviceRelationshipKeyword
 //
 
 deviceCompositionMember
-    : K_COMPOSE
+    : COMPOSE
       deviceQualifiedName
       deviceCompositionQuantity?
       deviceAliasClause?
@@ -747,7 +747,7 @@ deviceCompositionQuantity
     ;
 
 deviceAliasClause
-    : K_AS IDENTIFIER
+    : AS IDENTIFIER
     ;
 
 
@@ -762,7 +762,7 @@ deviceAliasClause
 //
 
 deviceImplementationMember
-    : K_IMPLEMENT
+    : IMPLEMENT
       deviceQualifiedName
       deviceImplementationArguments?
       SEMICOLON
@@ -786,9 +786,9 @@ deviceArgumentList
 
 deviceArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | deviceQualifiedName
     | deviceExpression
     ;
@@ -833,10 +833,10 @@ deviceTypeExpression
 
 deviceGenericType
     : deviceQualifiedName
-      LT
+      LESS
       deviceTypeArgument
       (COMMA deviceTypeArgument)*
-      GT
+      GREATER
     ;
 
 deviceTypeArgument
@@ -885,9 +885,9 @@ deviceComparisonExpression
 deviceComparisonOperator
     : EQUAL_EQUAL
     | NOT_EQUAL
-    | LESS_THAN
+    | LESS
     | LESS_EQUAL
-    | GREATER_THAN
+    | GREATER
     | GREATER_EQUAL
     ;
 
@@ -904,23 +904,23 @@ deviceMultiplicativeExpression
       (
           STAR deviceUnaryExpression
         | SLASH deviceUnaryExpression
-        | PERCENT deviceUnaryExpression
+        | MODULO deviceUnaryExpression
       )*
     ;
 
 deviceUnaryExpression
     : MINUS deviceUnaryExpression
     | PLUS deviceUnaryExpression
-    | K_NOT deviceUnaryExpression
+    | NOT deviceUnaryExpression
     | devicePrimaryExpression
     ;
 
 devicePrimaryExpression
-    : INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | K_TRUE
-    | K_FALSE
+    : INTEGER
+    | FLOAT
+    | STRING
+    | TRUE
+    | FALSE
     | IDENTIFIER
     | deviceQualifiedName
     | deviceCallExpression

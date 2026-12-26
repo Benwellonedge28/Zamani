@@ -1942,7 +1942,7 @@ modelMemberPayload
  */
 modelConnectionPayload
     : modelEndpoint
-      ARROW
+      THIN_ARROW
       modelEndpoint
       SEMICOLON
     ;
