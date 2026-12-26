@@ -327,7 +327,6 @@ impl TuplePattern {
     ///
     /// Construction is `O(n)` because the supplied child identifiers must be
     /// retained in an owned vector.
-    #[must_use]
     pub fn new(
         id: NodeId,
         span: Span,
@@ -348,7 +347,10 @@ impl TuplePattern {
     ///
     /// This is the normal convenience constructor for parser code when no
     /// additional metadata is attached to the syntax node.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TuplePatternError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -371,7 +373,6 @@ impl TuplePattern {
     ///
     /// Returns [`TuplePatternError::Empty`] when no child patterns are
     /// supplied.
-    #[must_use]
     pub fn from_node(node: Node, children: Vec<NodeId>) -> Result<Self, TuplePatternError> {
         if node.kind() != &TUPLE_PATTERN_NODE_KIND {
             return Err(TuplePatternError::InvalidNodeKind {
@@ -389,7 +390,7 @@ impl TuplePattern {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -399,42 +400,42 @@ impl TuplePattern {
     /// Child relationships remain controlled by the tuple-pattern API.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identifier.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the source-level node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns node metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable node metadata.
     #[must_use]
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -468,7 +469,7 @@ impl TuplePattern {
     /// semantic type arity of a value.
     #[must_use]
     #[inline]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.children.len()
     }
 
@@ -479,7 +480,7 @@ impl TuplePattern {
     /// therefore always returns `false` for a valid instance.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.children.is_empty()
     }
 
@@ -582,6 +583,10 @@ impl TuplePattern {
     ///
     /// It does **not** verify that the child identifiers exist. Graph-level
     /// validation owns that responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TuplePatternError`] in these cases: the supplied common node does not have the node classification required by this implementation; a tuple pattern must contain at least one pattern according to the native Zamani tuple-pattern grammar.
     pub fn validate_structure(&self) -> Result<(), TuplePatternError> {
         if self.node.kind() != &TUPLE_PATTERN_NODE_KIND {
             return Err(TuplePatternError::InvalidNodeKind {
@@ -639,8 +644,12 @@ impl TuplePattern {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
@@ -846,15 +855,12 @@ mod tests {
     fn large_dynamic_arity_has_no_ast_level_fixed_limit() {
         let count = 10_000usize;
 
-        let children: Vec<NodeId> = (0..count)
-            .map(|index| NodeId::new(index as u64 + 1))
-            .collect();
+        let children: Vec<NodeId> = (0..count).map(|index| nid(index as u64 + 1)).collect();
 
-        let pattern =
-            TuplePattern::without_metadata(NodeId::new(count as u64 + 1), span(), children)
-                .expect("large tuple pattern should construct");
+        let pattern = TuplePattern::without_metadata(nid(count as u64 + 1), span(), children)
+            .expect("large tuple pattern should construct");
 
         assert_eq!(pattern.len(), count);
-        assert_eq!(pattern.child(9_999), Some(NodeId::new(10_000)));
+        assert_eq!(pattern.child(9_999), Some(nid(10_000)));
     }
 }

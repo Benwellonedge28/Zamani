@@ -278,7 +278,7 @@
 //!
 //! ## External quantum languages
 //!
-//! External formats such as OpenQASM must not be imported into this module.
+//! External formats such as `OpenQASM` must not be imported into this module.
 //!
 //! Their ASTs belong to their respective frontend-format modules and are
 //! lowered into Zamani's semantic representation.
@@ -602,6 +602,7 @@ pub mod continue_stmt;
 pub mod for_stmt;
 pub mod let_stmt;
 pub mod loop_stmt;
+pub mod match_stmt;
 pub mod return_stmt;
 pub mod statement;
 pub mod while_stmt;
@@ -633,6 +634,7 @@ pub use continue_stmt::ContinueStatement;
 pub use for_stmt::ForStatement;
 pub use let_stmt::LetStatement;
 pub use loop_stmt::LoopStatement;
+pub use match_stmt::MatchStatement;
 pub use return_stmt::ReturnStatement;
 pub use while_stmt::WhileStatement;
 
@@ -652,19 +654,21 @@ mod tests {
 
     #[test]
     fn statement_modules_are_publicly_reachable() {
+        fn reachable<T>() {}
+
         let _: fn() -> StatementValidationPolicy = StatementValidationPolicy::unrestricted;
 
-        let _statement_type: Option<Statement> = None;
-        let _statement_kind: Option<StatementKind> = None;
-
-        let _let_statement: Option<LetStatement> = None;
-        let _const_statement: Option<ConstStatement> = None;
-        let _return_statement: Option<ReturnStatement> = None;
-        let _break_statement: Option<BreakStatement> = None;
-        let _continue_statement: Option<ContinueStatement> = None;
-        let _while_statement: Option<WhileStatement> = None;
-        let _for_statement: Option<ForStatement> = None;
-        let _loop_statement: Option<LoopStatement> = None;
+        reachable::<Statement>();
+        reachable::<StatementKind>();
+        reachable::<LetStatement>();
+        reachable::<ConstStatement>();
+        reachable::<ReturnStatement>();
+        reachable::<BreakStatement>();
+        reachable::<ContinueStatement>();
+        reachable::<WhileStatement>();
+        reachable::<ForStatement>();
+        reachable::<LoopStatement>();
+        reachable::<MatchStatement>();
     }
 
     #[test]

@@ -368,7 +368,7 @@ impl ForStatement {
     ///
     /// The caller owns `NodeId` allocation and AST graph insertion.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -394,6 +394,10 @@ impl ForStatement {
     ///
     /// This does not verify that the referenced child IDs exist in the AST
     /// graph. That requires the graph validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ForStatementError`] when a structural invariant does not hold.
     pub fn try_new(
         id: NodeId,
         span: Span,
@@ -412,14 +416,14 @@ impl ForStatement {
     /// Returns the node's stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the complete source span of the `for` statement.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
@@ -428,20 +432,20 @@ impl ForStatement {
     /// Callers changing spans must preserve the repository-wide source-span
     /// invariants.
     #[inline]
-    pub fn span_mut(&mut self) -> &mut Span {
+    pub const fn span_mut(&mut self) -> &mut Span {
         self.node.span_mut()
     }
 
     /// Returns source metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -449,27 +453,27 @@ impl ForStatement {
     #[inline]
     #[must_use]
     pub fn node_kind(&self) -> NodeKind {
-        self.node.node_kind()
+        self.node.kind_owned()
     }
 
     /// Returns the loop binding pattern.
     #[inline]
     #[must_use]
-    pub fn pattern(&self) -> NodeId {
+    pub const fn pattern(&self) -> NodeId {
         self.pattern
     }
 
     /// Returns the iterable expression.
     #[inline]
     #[must_use]
-    pub fn iterable(&self) -> NodeId {
+    pub const fn iterable(&self) -> NodeId {
         self.iterable
     }
 
     /// Returns the loop body.
     #[inline]
     #[must_use]
-    pub fn body(&self) -> NodeId {
+    pub const fn body(&self) -> NodeId {
         self.body
     }
 
@@ -478,7 +482,7 @@ impl ForStatement {
     /// This is a structural AST transformation operation. It does not resolve
     /// or validate the replacement node against the enclosing graph.
     #[inline]
-    pub fn set_pattern(&mut self, pattern: NodeId) {
+    pub const fn set_pattern(&mut self, pattern: NodeId) {
         self.pattern = pattern;
     }
 
@@ -486,7 +490,7 @@ impl ForStatement {
     ///
     /// Semantic validation remains the responsibility of later phases.
     #[inline]
-    pub fn set_iterable(&mut self, iterable: NodeId) {
+    pub const fn set_iterable(&mut self, iterable: NodeId) {
         self.iterable = iterable;
     }
 
@@ -495,7 +499,7 @@ impl ForStatement {
     /// The caller must run local/graph validation after a transformation when
     /// necessary.
     #[inline]
-    pub fn set_body(&mut self, body: NodeId) {
+    pub const fn set_body(&mut self, body: NodeId) {
         self.body = body;
     }
 
@@ -532,12 +536,16 @@ impl ForStatement {
     /// - semantic control-flow validation;
     /// - hardware validation;
     /// - target validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ForStatementError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> ForStatementResult<()> {
         let expected = Self::expected_node_kind();
 
-        if self.node.node_kind() != expected {
+        if *self.node.kind() != expected {
             return Err(ForStatementError::InvalidNodeKind {
-                actual: self.node.node_kind(),
+                actual: self.node.kind_owned(),
             });
         }
 
@@ -570,7 +578,7 @@ impl ForStatement {
     /// structurally required children. This avoids heap allocation while
     /// remaining independent of machine size or program size.
     #[must_use]
-    pub fn child_node_ids(&self) -> [NodeId; 3] {
+    pub const fn child_node_ids(&self) -> [NodeId; 3] {
         [self.pattern, self.iterable, self.body]
     }
 
@@ -588,7 +596,7 @@ impl ForStatement {
     /// This is useful to AST transformation infrastructure when replacing the
     /// common node metadata/span/identity without changing loop semantics.
     #[must_use]
-    pub fn with_node(&self, node: Node) -> Self {
+    pub const fn with_node(&self, node: Node) -> Self {
         Self {
             node,
             pattern: self.pattern,
@@ -599,18 +607,14 @@ impl ForStatement {
 }
 
 impl AstNode for ForStatement {
-    /// Returns the canonical node kind.
     #[inline]
-    #[must_use]
-    fn node_kind(&self) -> NodeKind {
-        self.node.node_kind()
+    fn node(&self) -> &Node {
+        &self.node
     }
 
-    /// Returns the source span.
     #[inline]
-    #[must_use]
-    fn span(&self) -> &Span {
-        self.node.span()
+    fn node_mut(&mut self) -> &mut Node {
+        &mut self.node
     }
 }
 
@@ -624,7 +628,7 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 20)
+        Span::from_usize(SourceId::from_raw(1), 0, 20).expect("ordered test span")
     }
 
     #[test]

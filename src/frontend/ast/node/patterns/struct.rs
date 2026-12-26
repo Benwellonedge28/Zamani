@@ -504,7 +504,7 @@ impl StructPatternField {
     /// 2. nested pattern.
     #[must_use]
     #[inline]
-    pub fn child_node_ids(&self) -> [NodeId; 2] {
+    pub const fn child_node_ids(&self) -> [NodeId; 2] {
         [self.field_name, self.pattern]
     }
 
@@ -512,7 +512,7 @@ impl StructPatternField {
     #[must_use]
     #[inline]
     pub const fn has_distinct_children(&self) -> bool {
-        self.field_name != self.pattern
+        self.field_name.get() != self.pattern.get()
     }
 }
 
@@ -636,7 +636,7 @@ impl StructPattern {
     /// The node is not rewritten. Structural validation reports a wrong node
     /// classification rather than silently repairing it.
     #[must_use]
-    pub fn from_node(node: Node, type_path: NodeId, fields: Vec<StructPatternField>) -> Self {
+    pub const fn from_node(node: Node, type_path: NodeId, fields: Vec<StructPatternField>) -> Self {
         Self {
             node,
             type_path,
@@ -651,7 +651,7 @@ impl StructPattern {
     ///
     /// This constructor performs structural construction only.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -683,41 +683,41 @@ impl StructPattern {
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns this node's stable AST identity.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns this node's source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the node's source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the node classification.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -770,21 +770,21 @@ impl StructPattern {
     ///
     /// Structural validation should be run after mutations.
     #[inline]
-    pub fn fields_mut(&mut self) -> &mut Vec<StructPatternField> {
+    pub const fn fields_mut(&mut self) -> &mut Vec<StructPatternField> {
         &mut self.fields
     }
 
     /// Returns the number of fields.
     #[must_use]
     #[inline]
-    pub fn field_count(&self) -> usize {
+    pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the pattern has no explicitly listed fields.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
 
@@ -810,7 +810,10 @@ impl StructPattern {
     /// Replaces the entire field list.
     ///
     /// Returns the previous list.
-    pub fn replace_fields(&mut self, fields: Vec<StructPatternField>) -> Vec<StructPatternField> {
+    pub const fn replace_fields(
+        &mut self,
+        fields: Vec<StructPatternField>,
+    ) -> Vec<StructPatternField> {
         core::mem::replace(&mut self.fields, fields)
     }
 
@@ -900,6 +903,10 @@ impl StructPattern {
     /// 4. every nested pattern child is not this node;
     /// 5. field name and nested pattern do not alias;
     /// 6. no direct child is reused by another structural position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructPatternError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> StructPatternResult<()> {
         let expected = Self::expected_kind();
 
@@ -1016,7 +1023,6 @@ impl StructPattern {
     }
 
     /// Returns an iterator over fields in source order.
-    #[must_use]
     #[inline]
     pub fn iter_fields(&self) -> std::slice::Iter<'_, StructPatternField> {
         self.fields.iter()
@@ -1252,8 +1258,8 @@ mod tests {
         assert!(pattern.field(0).is_some());
         assert!(pattern.field(1).is_some());
         assert!(pattern.field(2).is_none());
-        assert!(pattern.field_index_for_child(node_id(4)) == Some(0));
-        assert!(pattern.field_index_for_child(node_id(6)) == Some(1));
+        assert_eq!(pattern.field_index_for_child(node_id(4)), Some(0));
+        assert_eq!(pattern.field_index_for_child(node_id(6)), Some(1));
         assert!(pattern.field_index_for_child(node_id(99)).is_none());
     }
 

@@ -365,10 +365,10 @@
 
 use core::fmt;
 use core::slice;
+use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 
-use super::super::metadata::NodeMetadata;
 use super::super::node::{AstNode, Node};
 use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
@@ -423,10 +423,11 @@ pub enum PatternError {
         child_index: usize,
     },
 
-    /// A child reference is the default/null AST ID.
+    /// A child reference repeats an earlier child.
     ///
-    /// Concrete graph validation is still responsible for verifying that
-    /// non-default IDs resolve to actual nodes.
+    /// Each child node occupies one position in its parent, so the same ID
+    /// cannot appear twice. Graph validation is still responsible for
+    /// verifying that every ID resolves to an actual node.
     InvalidChildReference {
         /// Position of the offending child.
         child_index: usize,
@@ -462,7 +463,7 @@ impl fmt::Display for PatternError {
             Self::InvalidChildReference { child_index } => {
                 write!(
                     formatter,
-                    "pattern child {child_index} has an invalid node reference"
+                    "pattern child {child_index} repeats an earlier child"
                 )
             }
 
@@ -518,7 +519,7 @@ impl PatternValidationPolicy {
         }
     }
 
-    fn validate_child_count(self, count: usize) -> PatternResult<()> {
+    const fn validate_child_count(self, count: usize) -> PatternResult<()> {
         if let Some(maximum) = self.max_children {
             if count > maximum {
                 return Err(PatternError::LimitExceeded {
@@ -642,8 +643,8 @@ impl fmt::Display for PatternKind {
 ///         &self.node
 ///     }
 ///
-///     fn direct_child_node_ids(&self) -> &[NodeId] {
-///         &[]
+///     fn direct_child_node_ids(&self) -> std::borrow::Cow<'_, [NodeId]> {
+///         std::borrow::Cow::Borrowed(&[])
 ///     }
 /// }
 ///
@@ -665,17 +666,23 @@ pub trait PatternNode: AstNode {
 
     /// Returns the direct child node IDs in deterministic source order.
     ///
-    /// The returned slice must contain only **direct structural children**.
+    /// The result must contain only **direct structural children**.
     ///
-    /// It must not perform recursive traversal.
-    fn direct_child_node_ids(&self) -> &[NodeId];
+    /// It must not perform recursive traversal. Patterns that keep their
+    /// children in a vector borrow it; patterns with fixed optional children
+    /// (such as ranges) return an owned list.
+    fn direct_child_node_ids(&self) -> Cow<'_, [NodeId]>;
 
     /// Performs local structural validation using the supplied policy.
     ///
     /// Implementations should normally delegate common checks to
     /// [`validate_pattern_structure`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`self`] when a structural invariant does not hold.
     fn validate_pattern(&self, policy: PatternValidationPolicy) -> PatternResult<()> {
-        validate_pattern_structure(self.node(), self.direct_child_node_ids(), policy)
+        validate_pattern_structure(self.node(), &self.direct_child_node_ids(), policy)
     }
 
     /// Returns whether this pattern introduces a source binding.
@@ -712,25 +719,29 @@ pub trait PatternNode: AstNode {
 /// It does not verify that child IDs exist.
 ///
 /// Graph-wide validation owns reference resolution and graph topology.
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when a structural invariant does not hold.
 pub fn validate_pattern_structure(
     node: &Node,
     children: &[NodeId],
     policy: PatternValidationPolicy,
 ) -> PatternResult<()> {
-    validate_pattern_node_kind(node.node_kind())?;
+    validate_pattern_node_kind(node.kind())?;
 
     policy.validate_child_count(children.len())?;
 
     let node_id = node.id();
-    let invalid_id = NodeId::default();
+    let mut seen = std::collections::HashSet::with_capacity(children.len());
 
     for (child_index, child_id) in children.iter().copied().enumerate() {
-        if child_id == invalid_id {
-            return Err(PatternError::InvalidChildReference { child_index });
-        }
-
         if child_id == node_id {
             return Err(PatternError::SelfReferentialChild { child_index });
+        }
+
+        if !seen.insert(child_id) {
+            return Err(PatternError::InvalidChildReference { child_index });
         }
     }
 
@@ -753,6 +764,10 @@ pub fn validate_pattern_structure(
 ///
 /// This intentionally avoids assuming that every concrete pattern must have
 /// exactly one specific `CoreNodeKind`.
+///
+/// # Errors
+///
+/// Returns a [`Core`] when a structural invariant does not hold.
 pub fn validate_pattern_node_kind(kind: &NodeKind) -> PatternResult<()> {
     let valid = match kind {
         NodeKind::Extension(_) => true,
@@ -761,6 +776,7 @@ pub fn validate_pattern_node_kind(kind: &NodeKind) -> PatternResult<()> {
             core_kind,
             CoreNodeKind::Pattern
                 | CoreNodeKind::WildcardPattern
+                | CoreNodeKind::ReferencePattern
                 | CoreNodeKind::Identifier
                 | CoreNodeKind::Literal
         ),
@@ -780,7 +796,7 @@ pub fn validate_pattern_node_kind(kind: &NodeKind) -> PatternResult<()> {
 /// This is a non-error-producing counterpart to
 /// [`validate_pattern_node_kind`].
 #[must_use]
-pub fn is_pattern_node_kind(kind: &NodeKind) -> bool {
+pub const fn is_pattern_node_kind(kind: &NodeKind) -> bool {
     match kind {
         NodeKind::Extension(_) => true,
 
@@ -788,6 +804,7 @@ pub fn is_pattern_node_kind(kind: &NodeKind) -> bool {
             core_kind,
             CoreNodeKind::Pattern
                 | CoreNodeKind::WildcardPattern
+                | CoreNodeKind::ReferencePattern
                 | CoreNodeKind::Identifier
                 | CoreNodeKind::Literal
         ),
@@ -821,8 +838,7 @@ pub const fn kind_name() -> &'static str {
 /// direct children.
 ///
 /// No recursion is performed here.
-#[must_use]
-pub fn direct_children<'a>(children: &'a [NodeId]) -> slice::Iter<'a, NodeId> {
+pub fn direct_children(children: &[NodeId]) -> slice::Iter<'_, NodeId> {
     children.iter()
 }
 
@@ -840,7 +856,7 @@ pub const fn direct_child_count(children: &[NodeId]) -> usize {
 /// It does not mean the pattern has no semantic dependencies.
 #[inline]
 #[must_use]
-pub fn has_no_direct_children(children: &[NodeId]) -> bool {
+pub const fn has_no_direct_children(children: &[NodeId]) -> bool {
     children.is_empty()
 }
 
@@ -881,7 +897,7 @@ impl PatternDiagnosticSummary {
         Self {
             id: pattern.id(),
             pattern_kind: pattern.pattern_kind(),
-            span: pattern.span().clone(),
+            span: *pattern.span(),
         }
     }
 }
@@ -896,6 +912,261 @@ impl fmt::Display for PatternDiagnosticSummary {
     }
 }
 
+// -----------------------------------------------------------------------------
+// Aggregate pattern
+// -----------------------------------------------------------------------------
+
+/// Any native Zamani pattern node.
+///
+/// Each variant owns its concrete pattern, so code that walks a match arm, a
+/// `let` binding or a parameter list can hold one value regardless of which
+/// pattern form the source used. The common node is reached through
+/// [`AstNode`], and [`Pattern::validate_structure`] runs the concrete node's
+/// own local validation.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "pattern", rename_all = "snake_case")]
+pub enum Pattern {
+    /// `_`
+    Wildcard(super::wildcard::WildcardPattern),
+
+    /// A binding such as `name` or `mut name`.
+    Identifier(super::identifier::IdentifierPattern),
+
+    /// A literal such as `42` or `"text"`.
+    Literal(super::literal::LiteralPattern),
+
+    /// A tuple such as `(a, b)`.
+    Tuple(super::tuple::TuplePattern),
+
+    /// A structure such as `Point { x, y }`.
+    Struct(super::r#struct::StructPattern),
+
+    /// An enum variant such as `Some(value)`.
+    Enum(super::r#enum::EnumPattern),
+
+    /// Alternatives such as `a | b`.
+    Or(super::or::OrPattern),
+
+    /// A range such as `0..=9`.
+    Range(super::range::RangePattern),
+
+    /// A reference such as `&value`.
+    Reference(super::reference::ReferencePattern),
+}
+
+/// A concrete pattern's own validation error, tagged with its pattern form.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConcretePatternError {
+    /// Wildcard validation failed.
+    Wildcard(super::wildcard::WildcardPatternError),
+
+    /// Identifier validation failed.
+    Identifier(super::identifier::IdentifierPatternValidationError),
+
+    /// Literal validation failed.
+    Literal(super::literal::LiteralPatternError),
+
+    /// Tuple validation failed.
+    Tuple(super::tuple::TuplePatternError),
+
+    /// Struct validation failed.
+    Struct(super::r#struct::StructPatternError),
+
+    /// Enum validation failed.
+    Enum(super::r#enum::EnumPatternError),
+
+    /// Or-pattern validation failed.
+    Or(super::or::OrPatternError),
+
+    /// Range validation failed.
+    Range(super::range::RangePatternError),
+
+    /// Reference validation failed.
+    Reference(super::reference::ReferencePatternError),
+}
+
+impl ConcretePatternError {
+    /// Returns the pattern form whose validation failed.
+    #[must_use]
+    pub const fn pattern_kind(&self) -> PatternKind {
+        match self {
+            Self::Wildcard(_) => PatternKind::Wildcard,
+            Self::Identifier(_) => PatternKind::Identifier,
+            Self::Literal(_) => PatternKind::Literal,
+            Self::Tuple(_) => PatternKind::Tuple,
+            Self::Struct(_) => PatternKind::Struct,
+            Self::Enum(_) => PatternKind::Enum,
+            Self::Or(_) => PatternKind::Or,
+            Self::Range(_) => PatternKind::Range,
+            Self::Reference(_) => PatternKind::Reference,
+        }
+    }
+
+    fn source(&self) -> &(dyn std::error::Error + 'static) {
+        match self {
+            Self::Wildcard(error) => error,
+            Self::Identifier(error) => error,
+            Self::Literal(error) => error,
+            Self::Tuple(error) => error,
+            Self::Struct(error) => error,
+            Self::Enum(error) => error,
+            Self::Or(error) => error,
+            Self::Range(error) => error,
+            Self::Reference(error) => error,
+        }
+    }
+}
+
+impl fmt::Display for ConcretePatternError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "invalid {} pattern: {}",
+            self.pattern_kind(),
+            Self::source(self)
+        )
+    }
+}
+
+impl std::error::Error for ConcretePatternError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(Self::source(self))
+    }
+}
+
+macro_rules! for_each_pattern {
+    ($value:expr, $pattern:ident => $body:expr) => {
+        match $value {
+            Pattern::Wildcard($pattern) => $body,
+            Pattern::Identifier($pattern) => $body,
+            Pattern::Literal($pattern) => $body,
+            Pattern::Tuple($pattern) => $body,
+            Pattern::Struct($pattern) => $body,
+            Pattern::Enum($pattern) => $body,
+            Pattern::Or($pattern) => $body,
+            Pattern::Range($pattern) => $body,
+            Pattern::Reference($pattern) => $body,
+        }
+    };
+}
+
+impl Pattern {
+    /// Returns which pattern form this is.
+    #[must_use]
+    pub const fn pattern_kind(&self) -> PatternKind {
+        match self {
+            Self::Wildcard(_) => PatternKind::Wildcard,
+            Self::Identifier(_) => PatternKind::Identifier,
+            Self::Literal(_) => PatternKind::Literal,
+            Self::Tuple(_) => PatternKind::Tuple,
+            Self::Struct(_) => PatternKind::Struct,
+            Self::Enum(_) => PatternKind::Enum,
+            Self::Or(_) => PatternKind::Or,
+            Self::Range(_) => PatternKind::Range,
+            Self::Reference(_) => PatternKind::Reference,
+        }
+    }
+
+    /// Returns the pattern's node ID.
+    #[must_use]
+    pub fn id(&self) -> NodeId {
+        self.node().id()
+    }
+
+    /// Returns the pattern's source span.
+    #[must_use]
+    pub fn span(&self) -> &Span {
+        self.node().span()
+    }
+
+    /// Returns whether the pattern itself binds a name.
+    ///
+    /// Only an identifier pattern binds by itself; compound patterns bind
+    /// through their children, which this method does not visit.
+    #[must_use]
+    pub const fn binds_directly(&self) -> bool {
+        matches!(self, Self::Identifier(_))
+    }
+
+    /// Runs the concrete pattern's local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConcretePatternError`] carrying the concrete pattern's own
+    /// error when its node kind, children or spelling are malformed.
+    pub fn validate_structure(&self) -> Result<(), ConcretePatternError> {
+        match self {
+            Self::Wildcard(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Wildcard),
+            Self::Identifier(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Identifier),
+            Self::Literal(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Literal),
+            Self::Tuple(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Tuple),
+            Self::Struct(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Struct),
+            Self::Enum(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Enum),
+            Self::Or(pattern) => pattern
+                .validate_structure()
+                .map_err(ConcretePatternError::Or),
+            Self::Range(pattern) => pattern
+                .validate_structure(PatternValidationPolicy::default())
+                .map_err(ConcretePatternError::Range),
+            Self::Reference(pattern) => pattern
+                .validate_local()
+                .map_err(ConcretePatternError::Reference),
+        }
+    }
+}
+
+impl AstNode for Pattern {
+    fn node(&self) -> &Node {
+        for_each_pattern!(self, pattern => pattern.node())
+    }
+
+    fn node_mut(&mut self) -> &mut Node {
+        for_each_pattern!(self, pattern => pattern.node_mut())
+    }
+}
+
+impl fmt::Display for Pattern {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} pattern #{}", self.pattern_kind(), self.id())
+    }
+}
+
+macro_rules! pattern_from {
+    ($($variant:ident($ty:path)),* $(,)?) => {
+        $(
+            impl From<$ty> for Pattern {
+                fn from(pattern: $ty) -> Self {
+                    Self::$variant(pattern)
+                }
+            }
+        )*
+    };
+}
+
+pattern_from!(
+    Wildcard(super::wildcard::WildcardPattern),
+    Identifier(super::identifier::IdentifierPattern),
+    Literal(super::literal::LiteralPattern),
+    Tuple(super::tuple::TuplePattern),
+    Struct(super::r#struct::StructPattern),
+    Enum(super::r#enum::EnumPattern),
+    Or(super::or::OrPattern),
+    Range(super::range::RangePattern),
+    Reference(super::reference::ReferencePattern),
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -905,6 +1176,10 @@ mod tests {
     use crate::frontend::ast::node::node_id::NodeId;
     use crate::frontend::ast::node::node_kind::{CoreNodeKind, NodeKind};
     use crate::frontend::ast::node::source::Span;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn test_node(id: NodeId, kind: NodeKind) -> Node {
         Node::new(id, kind, Span::default(), NodeMetadata::default())
@@ -937,7 +1212,7 @@ mod tests {
 
     #[test]
     fn core_pattern_kind_is_accepted() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -945,10 +1220,7 @@ mod tests {
 
     #[test]
     fn wildcard_pattern_kind_is_accepted() {
-        let node = test_node(
-            NodeId::new(1),
-            NodeKind::core(CoreNodeKind::WildcardPattern),
-        );
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::WildcardPattern));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -956,7 +1228,7 @@ mod tests {
 
     #[test]
     fn identifier_pattern_kind_is_accepted() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Identifier));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Identifier));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -964,7 +1236,7 @@ mod tests {
 
     #[test]
     fn literal_pattern_kind_is_accepted() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Literal));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Literal));
 
         assert!(validate_pattern_node_kind(node.kind()).is_ok());
         assert!(is_pattern_node_kind(node.kind()));
@@ -981,7 +1253,7 @@ mod tests {
 
     #[test]
     fn unrelated_core_kind_is_rejected() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::ForStatement));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::ForStatement));
 
         let result = validate_pattern_node_kind(node.kind());
 
@@ -989,23 +1261,23 @@ mod tests {
     }
 
     #[test]
-    fn invalid_default_child_is_rejected() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+    fn repeated_child_is_rejected() {
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children = [NodeId::default()];
+        let children = [nid(2), nid(2)];
 
         let result =
             validate_pattern_structure(&node, &children, PatternValidationPolicy::unrestricted());
 
         assert_eq!(
             result,
-            Err(PatternError::InvalidChildReference { child_index: 0 })
+            Err(PatternError::InvalidChildReference { child_index: 1 })
         );
     }
 
     #[test]
     fn self_referential_child_is_rejected() {
-        let node_id = NodeId::new(7);
+        let node_id = nid(7);
 
         let node = test_node(node_id, NodeKind::core(CoreNodeKind::Pattern));
 
@@ -1022,9 +1294,9 @@ mod tests {
 
     #[test]
     fn valid_children_are_accepted() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
+        let children = [nid(2), nid(3), nid(4)];
 
         assert!(validate_pattern_structure(
             &node,
@@ -1036,9 +1308,9 @@ mod tests {
 
     #[test]
     fn unrestricted_policy_allows_arbitrary_child_count() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children: Vec<NodeId> = (2..=1025).map(NodeId::new).collect();
+        let children: Vec<NodeId> = (2..=1025).map(nid).collect();
 
         assert!(validate_pattern_structure(
             &node,
@@ -1050,9 +1322,9 @@ mod tests {
 
     #[test]
     fn explicit_child_limit_is_enforced() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
-        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
+        let children = [nid(2), nid(3), nid(4)];
 
         let result = validate_pattern_structure(
             &node,
@@ -1072,7 +1344,7 @@ mod tests {
 
     #[test]
     fn direct_child_helpers_are_non_recursive() {
-        let children = [NodeId::new(2), NodeId::new(3), NodeId::new(4)];
+        let children = [nid(2), nid(3), nid(4)];
 
         assert_eq!(direct_child_count(&children), 3);
         assert!(!has_no_direct_children(&children));
@@ -1093,11 +1365,11 @@ mod tests {
 
     #[test]
     fn validation_does_not_resolve_graph_references() {
-        let node = test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern));
+        let node = test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern));
 
         // These IDs do not have to exist in the current local test fixture.
         // Graph-wide validation is responsible for reference resolution.
-        let children = [NodeId::new(100), NodeId::new(200)];
+        let children = [nid(100), nid(200)];
 
         assert!(validate_pattern_structure(
             &node,
@@ -1157,8 +1429,6 @@ mod tests {
 
     #[test]
     fn diagnostic_summary_is_source_level_only() {
-        let node = test_node(NodeId::new(9), NodeKind::core(CoreNodeKind::Pattern));
-
         // Construct a minimal test implementation through a local wrapper.
         struct TestPattern {
             node: Node,
@@ -1180,10 +1450,12 @@ mod tests {
                 PatternKind::Tuple
             }
 
-            fn direct_child_node_ids(&self) -> &[NodeId] {
-                &self.children
+            fn direct_child_node_ids(&self) -> Cow<'_, [NodeId]> {
+                Cow::Borrowed(&self.children)
             }
         }
+
+        let node = test_node(nid(9), NodeKind::core(CoreNodeKind::Pattern));
 
         let pattern = TestPattern {
             node,
@@ -1192,7 +1464,7 @@ mod tests {
 
         let summary = PatternDiagnosticSummary::new(&pattern);
 
-        assert_eq!(summary.id, NodeId::new(9));
+        assert_eq!(summary.id, nid(9));
         assert_eq!(summary.pattern_kind, PatternKind::Tuple);
     }
 
@@ -1218,18 +1490,72 @@ mod tests {
                 PatternKind::Tuple
             }
 
-            fn direct_child_node_ids(&self) -> &[NodeId] {
-                &self.children
+            fn direct_child_node_ids(&self) -> Cow<'_, [NodeId]> {
+                Cow::Borrowed(&self.children)
             }
         }
 
         let pattern = TestPattern {
-            node: test_node(NodeId::new(1), NodeKind::core(CoreNodeKind::Pattern)),
-            children: vec![NodeId::new(2), NodeId::new(3)],
+            node: test_node(nid(1), NodeKind::core(CoreNodeKind::Pattern)),
+            children: vec![nid(2), nid(3)],
         };
 
         assert!(pattern
             .validate_pattern(PatternValidationPolicy::unrestricted())
             .is_ok());
+    }
+
+    fn wildcard(raw: u64) -> super::super::wildcard::WildcardPattern {
+        super::super::wildcard::WildcardPattern::new(test_node(
+            NodeId::new(raw).expect("non-zero test id"),
+            NodeKind::core(CoreNodeKind::WildcardPattern),
+        ))
+    }
+
+    #[test]
+    fn aggregate_reports_its_form_and_node() {
+        let pattern = Pattern::from(wildcard(7));
+
+        assert_eq!(pattern.pattern_kind(), PatternKind::Wildcard);
+        assert_eq!(pattern.id().get(), 7);
+        assert!(!pattern.binds_directly());
+        assert_eq!(pattern.to_string(), "wildcard pattern #7");
+    }
+
+    #[test]
+    fn aggregate_identifier_binds_directly() {
+        let identifier = super::super::identifier::IdentifierPattern::without_metadata(
+            NodeId::new(3).expect("non-zero test id"),
+            Span::default(),
+            "value",
+        );
+        let pattern = Pattern::from(identifier);
+
+        assert!(pattern.binds_directly());
+        assert!(pattern.validate_structure().is_ok());
+    }
+
+    #[test]
+    fn aggregate_validation_reports_the_concrete_form() {
+        let mut pattern = Pattern::from(wildcard(9));
+        pattern
+            .node_mut()
+            .replace_kind(NodeKind::core(CoreNodeKind::Literal));
+
+        let error = pattern
+            .validate_structure()
+            .expect_err("a wildcard with a literal kind is malformed");
+
+        assert_eq!(error.pattern_kind(), PatternKind::Wildcard);
+        assert!(std::error::Error::source(&error).is_some());
+    }
+
+    #[test]
+    fn aggregate_round_trips_through_serde() {
+        let pattern = Pattern::from(wildcard(11));
+        let json = serde_json::to_string(&pattern).expect("serializes");
+        let back: Pattern = serde_json::from_str(&json).expect("deserializes");
+
+        assert_eq!(back, pattern);
     }
 }

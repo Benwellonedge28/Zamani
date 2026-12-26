@@ -484,7 +484,9 @@ pub enum StatementError {
         field: &'static str,
     },
 
-    /// A statement-specific field contains an invalid node reference.
+    /// A child node is listed more than once.
+    ///
+    /// `field` names the field holding the repeated occurrence.
     InvalidChildReference {
         /// Logical name of the field.
         field: &'static str,
@@ -530,7 +532,7 @@ impl fmt::Display for StatementError {
             Self::InvalidChildReference { field } => {
                 write!(
                     formatter,
-                    "statement contains an invalid child reference in: {field}"
+                    "statement lists the same child node twice, again in: {field}"
                 )
             }
 
@@ -571,7 +573,7 @@ impl std::error::Error for StatementError {}
 ///
 /// No fixed machine, qubit, register, or program-size limit is represented
 /// here.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct StatementValidationPolicy {
     /// Maximum number of direct child references inspected by validation.
     pub max_children: Option<usize>,
@@ -581,16 +583,6 @@ pub struct StatementValidationPolicy {
 
     /// Maximum extension name length in bytes.
     pub max_extension_name_bytes: Option<usize>,
-}
-
-impl Default for StatementValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_children: None,
-            max_extension_namespace_bytes: None,
-            max_extension_name_bytes: None,
-        }
-    }
 }
 
 impl StatementValidationPolicy {
@@ -607,7 +599,7 @@ impl StatementValidationPolicy {
         }
     }
 
-    fn check_children(self, count: usize) -> StatementResult<()> {
+    const fn check_children(self, count: usize) -> StatementResult<()> {
         if let Some(maximum) = self.max_children {
             if count > maximum {
                 return Err(StatementError::LimitExceeded {
@@ -621,7 +613,7 @@ impl StatementValidationPolicy {
         Ok(())
     }
 
-    fn check_extension_namespace(self, namespace: &str) -> StatementResult<()> {
+    const fn check_extension_namespace(self, namespace: &str) -> StatementResult<()> {
         if namespace.is_empty() {
             return Err(StatementError::EmptyExtensionNamespace);
         }
@@ -641,7 +633,7 @@ impl StatementValidationPolicy {
         Ok(())
     }
 
-    fn check_extension_name(self, name: &str) -> StatementResult<()> {
+    const fn check_extension_name(self, name: &str) -> StatementResult<()> {
         if name.is_empty() {
             return Err(StatementError::EmptyExtensionName);
         }
@@ -837,10 +829,10 @@ impl StatementKind {
             Self::Return { .. } => CoreNodeKind::ReturnStatement,
             Self::Break { .. } => CoreNodeKind::BreakStatement,
             Self::Continue { .. } => CoreNodeKind::ContinueStatement,
-            Self::If { .. } => CoreNodeKind::Statement,
+            // `if` and block statements have no dedicated node kind yet.
+            Self::If { .. } | Self::Block { .. } => CoreNodeKind::Statement,
             Self::While { .. } => CoreNodeKind::WhileStatement,
             Self::For { .. } => CoreNodeKind::ForStatement,
-            Self::Block { .. } => CoreNodeKind::Statement,
             Self::Match { .. } => CoreNodeKind::MatchStatement,
             Self::Declaration { .. } => CoreNodeKind::Declaration,
             Self::Error { .. } => CoreNodeKind::Error,
@@ -862,7 +854,7 @@ impl StatementKind {
     #[must_use]
     pub fn child_count(&self) -> usize {
         match self {
-            Self::Expression { .. } => 1,
+            Self::Expression { .. } | Self::Declaration { .. } => 1,
 
             Self::Let {
                 type_annotation,
@@ -870,7 +862,9 @@ impl StatementKind {
                 ..
             } => 1 + usize::from(type_annotation.is_some()) + usize::from(initializer.is_some()),
 
-            Self::Const { .. } => 3,
+            Self::Const {
+                type_annotation, ..
+            } => 2 + usize::from(type_annotation.is_some()),
 
             Self::Return { value } => usize::from(value.is_some()),
 
@@ -889,8 +883,6 @@ impl StatementKind {
             Self::Block { statements } => statements.len(),
 
             Self::Match { arms, .. } => 1 + arms.len(),
-
-            Self::Declaration { .. } => 1,
 
             Self::Error { recovered } => usize::from(recovered.is_some()),
 
@@ -1029,132 +1021,122 @@ impl StatementKind {
     /// This function does not inspect the referenced AST graph. The graph
     /// validator is responsible for verifying that every referenced `NodeId`
     /// exists and has the expected kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`name`] when a structural invariant does not hold.
     pub fn validate_structure(&self, policy: StatementValidationPolicy) -> StatementResult<()> {
         let child_count = self.child_count();
 
         policy.check_children(child_count)?;
 
-        match self {
-            Self::Expression { expression } => {
-                validate_required_child(*expression, "expression")?;
-            }
+        if let Self::Extension {
+            namespace, name, ..
+        } = self
+        {
+            policy.check_extension_namespace(namespace)?;
+            policy.check_extension_name(name)?;
+        }
 
-            Self::Let {
-                pattern,
-                type_annotation,
-                initializer,
-            } => {
-                validate_required_child(*pattern, "pattern")?;
+        // Each child node occupies one position, so no ID may repeat.
+        let children = self.child_node_ids();
+        let mut seen = std::collections::HashSet::with_capacity(children.len());
 
-                validate_optional_child(*type_annotation, "type_annotation")?;
-
-                validate_optional_child(*initializer, "initializer")?;
-            }
-
-            Self::Const {
-                pattern,
-                type_annotation,
-                initializer,
-            } => {
-                validate_required_child(*pattern, "pattern")?;
-
-                validate_optional_child(*type_annotation, "type_annotation")?;
-
-                validate_required_child(*initializer, "initializer")?;
-            }
-
-            Self::Return { value } => {
-                validate_optional_child(*value, "value")?;
-            }
-
-            Self::Break { label, value } => {
-                validate_optional_child(*label, "label")?;
-                validate_optional_child(*value, "value")?;
-            }
-
-            Self::Continue { label } => {
-                validate_optional_child(*label, "label")?;
-            }
-
-            Self::If {
-                condition,
-                then_branch,
-                else_branch,
-            } => {
-                validate_required_child(*condition, "condition")?;
-                validate_required_child(*then_branch, "then_branch")?;
-                validate_optional_child(*else_branch, "else_branch")?;
-            }
-
-            Self::While { condition, body } => {
-                validate_required_child(*condition, "condition")?;
-                validate_required_child(*body, "body")?;
-            }
-
-            Self::For {
-                pattern,
-                iterable,
-                body,
-            } => {
-                validate_required_child(*pattern, "pattern")?;
-                validate_required_child(*iterable, "iterable")?;
-                validate_required_child(*body, "body")?;
-            }
-
-            Self::Block { statements } => {
-                for statement in statements {
-                    validate_required_child(*statement, "statements")?;
-                }
-            }
-
-            Self::Match { scrutinee, arms } => {
-                validate_required_child(*scrutinee, "scrutinee")?;
-
-                for arm in arms {
-                    validate_required_child(*arm, "arms")?;
-                }
-            }
-
-            Self::Declaration { declaration } => {
-                validate_required_child(*declaration, "declaration")?;
-            }
-
-            Self::Error { recovered } => {
-                validate_optional_child(*recovered, "recovered")?;
-            }
-
-            Self::Extension {
-                namespace,
-                name,
-                children,
-            } => {
-                policy.check_extension_namespace(namespace)?;
-                policy.check_extension_name(name)?;
-
-                for child in children {
-                    validate_required_child(*child, "extension.children")?;
-                }
+        for child in children {
+            if !seen.insert(child) {
+                return Err(StatementError::InvalidChildReference {
+                    field: self.child_field_name(child),
+                });
             }
         }
 
         Ok(())
     }
-}
 
-fn validate_required_child(child: NodeId, field: &'static str) -> StatementResult<()> {
-    if child.get() == 0 {
-        return Err(StatementError::InvalidChildReference { field });
+    /// Returns the field that holds `child`, for diagnostics.
+    fn child_field_name(&self, child: NodeId) -> &'static str {
+        let is = |id: NodeId| id == child;
+        let is_some = |id: Option<NodeId>| id == Some(child);
+
+        match self {
+            Self::Expression { .. } => "expression",
+            Self::Let {
+                type_annotation,
+                initializer,
+                ..
+            } => {
+                if is_some(*initializer) {
+                    "initializer"
+                } else if is_some(*type_annotation) {
+                    "type_annotation"
+                } else {
+                    "pattern"
+                }
+            }
+            Self::Const {
+                type_annotation,
+                initializer,
+                ..
+            } => {
+                if is(*initializer) {
+                    "initializer"
+                } else if is_some(*type_annotation) {
+                    "type_annotation"
+                } else {
+                    "pattern"
+                }
+            }
+            Self::Return { .. } => "value",
+            Self::Break { value, .. } => {
+                if is_some(*value) {
+                    "value"
+                } else {
+                    "label"
+                }
+            }
+            Self::Continue { .. } => "label",
+            Self::If {
+                then_branch,
+                else_branch,
+                ..
+            } => {
+                if is_some(*else_branch) {
+                    "else_branch"
+                } else if is(*then_branch) {
+                    "then_branch"
+                } else {
+                    "condition"
+                }
+            }
+            Self::While { body, .. } => {
+                if is(*body) {
+                    "body"
+                } else {
+                    "condition"
+                }
+            }
+            Self::For { iterable, body, .. } => {
+                if is(*body) {
+                    "body"
+                } else if is(*iterable) {
+                    "iterable"
+                } else {
+                    "pattern"
+                }
+            }
+            Self::Block { .. } => "statements",
+            Self::Match { scrutinee, .. } => {
+                if is(*scrutinee) {
+                    "scrutinee"
+                } else {
+                    "arms"
+                }
+            }
+            Self::Declaration { .. } => "declaration",
+            Self::Error { .. } => "recovered",
+            Self::Extension { .. } => "extension.children",
+        }
     }
-
-    Ok(())
-}
-
-fn validate_optional_child(child: Option<NodeId>, field: &'static str) -> StatementResult<()> {
-    if let Some(child) = child {
-        validate_required_child(child, field)?;
-    }
-
-    Ok(())
 }
 
 // =============================================================================
@@ -1186,6 +1168,10 @@ impl Statement {
     ///
     /// The caller is responsible for providing a `NodeKind` corresponding to
     /// the statement kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`kind`] when a structural invariant does not hold.
     pub fn new(node: Node, kind: StatementKind) -> StatementResult<Self> {
         let statement = Self { node, kind };
 
@@ -1202,6 +1188,10 @@ impl Statement {
     /// This constructor is useful to parsers/builders because it prevents the
     /// common error of constructing a statement whose `NodeKind` disagrees with
     /// its local `StatementKind`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Extension`] when a structural invariant does not hold.
     pub fn from_node(node: Node, kind: StatementKind) -> StatementResult<Self> {
         let expected = kind.core_node_kind();
 
@@ -1224,6 +1214,10 @@ impl Statement {
     ///
     /// `NodeKind` remains explicit so parser/builder code cannot silently lose
     /// source-level classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`kind`] when a structural invariant does not hold.
     pub fn with_node(node: Node, kind: StatementKind) -> StatementResult<Self> {
         Self::from_node(node, kind)
     }
@@ -1231,7 +1225,7 @@ impl Statement {
     /// Returns the statement-specific representation.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &StatementKind {
+    pub const fn kind(&self) -> &StatementKind {
         &self.kind
     }
 
@@ -1239,13 +1233,17 @@ impl Statement {
     ///
     /// The caller must re-run structural validation after changing the kind.
     #[inline]
-    pub fn kind_mut(&mut self) -> &mut StatementKind {
+    pub const fn kind_mut(&mut self) -> &mut StatementKind {
         &mut self.kind
     }
 
     /// Replaces the statement-specific representation.
     ///
     /// The new representation is structurally validated before replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn replace_kind(&mut self, kind: StatementKind) -> StatementResult<StatementKind> {
         kind.validate_structure(StatementValidationPolicy::unrestricted())?;
 
@@ -1263,41 +1261,41 @@ impl Statement {
     /// Returns the canonical AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the canonical AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &super::super::source::Span {
+    pub const fn span(&self) -> &super::super::source::Span {
         self.node.span()
     }
 
     /// Returns source-level node metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &super::super::metadata::NodeMetadata {
+    pub const fn metadata(&self) -> &super::super::metadata::NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns the node classification.
     #[inline]
     #[must_use]
-    pub fn node_kind(&self) -> &NodeKind {
+    pub const fn node_kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -1323,6 +1321,10 @@ impl Statement {
     /// Performs local structural validation using an explicit caller policy.
     ///
     /// This method does not resolve child IDs against the AST graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn validate_structure(&self, policy: StatementValidationPolicy) -> StatementResult<()> {
         self.kind.validate_structure(policy)?;
         self.validate_node_kind()
@@ -1330,6 +1332,10 @@ impl Statement {
 
     /// Validates consistency between the common node classification and the
     /// concrete statement kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn validate_node_kind(&self) -> StatementResult<()> {
         let expected = self.kind.core_node_kind();
 
@@ -1355,7 +1361,7 @@ impl Statement {
     /// Returns whether this statement is an extension statement.
     #[inline]
     #[must_use]
-    pub fn is_extension(&self) -> bool {
+    pub const fn is_extension(&self) -> bool {
         self.kind.is_extension()
     }
 
@@ -1385,11 +1391,19 @@ impl AstNode for Statement {
 
 impl Statement {
     /// Constructs an expression statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Expression`] when a structural invariant does not hold.
     pub fn expression(node: Node, expression: NodeId) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Expression { expression })
     }
 
     /// Constructs a `let` statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn let_binding(
         node: Node,
         pattern: NodeId,
@@ -1407,6 +1421,10 @@ impl Statement {
     }
 
     /// Constructs a constant binding statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn const_binding(
         node: Node,
         pattern: NodeId,
@@ -1424,11 +1442,19 @@ impl Statement {
     }
 
     /// Constructs a return statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Return`] when a structural invariant does not hold.
     pub fn return_statement(node: Node, value: Option<NodeId>) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Return { value })
     }
 
     /// Constructs a break statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Break`] when a structural invariant does not hold.
     pub fn break_statement(
         node: Node,
         label: Option<NodeId>,
@@ -1438,11 +1464,19 @@ impl Statement {
     }
 
     /// Constructs a continue statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Continue`] when a structural invariant does not hold.
     pub fn continue_statement(node: Node, label: Option<NodeId>) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Continue { label })
     }
 
     /// Constructs an if statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn if_statement(
         node: Node,
         condition: NodeId,
@@ -1460,11 +1494,19 @@ impl Statement {
     }
 
     /// Constructs a while statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`While`] when a structural invariant does not hold.
     pub fn while_statement(node: Node, condition: NodeId, body: NodeId) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::While { condition, body })
     }
 
     /// Constructs a for statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn for_statement(
         node: Node,
         pattern: NodeId,
@@ -1482,11 +1524,19 @@ impl Statement {
     }
 
     /// Constructs a statement block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Block`] when a structural invariant does not hold.
     pub fn block(node: Node, statements: Vec<NodeId>) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Block { statements })
     }
 
     /// Constructs a match statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Match`] when a structural invariant does not hold.
     pub fn match_statement(
         node: Node,
         scrutinee: NodeId,
@@ -1496,11 +1546,19 @@ impl Statement {
     }
 
     /// Constructs a declaration statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Declaration`] when a structural invariant does not hold.
     pub fn declaration(node: Node, declaration: NodeId) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Declaration { declaration })
     }
 
     /// Constructs an error-recovery statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`Error`] when a structural invariant does not hold.
     pub fn error(node: Node, recovered: Option<NodeId>) -> StatementResult<Self> {
         Self::from_node(node, StatementKind::Error { recovered })
     }
@@ -1510,6 +1568,10 @@ impl Statement {
     /// Extension identity remains namespaced and opaque to the native AST.
     ///
     /// The caller must provide an extension `NodeKind` in the common `Node`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatementError`] when a structural invariant does not hold.
     pub fn extension(
         node: Node,
         namespace: impl Into<String>,
@@ -1713,5 +1775,50 @@ mod tests {
             statement.node_kind().as_core(),
             Some(CoreNodeKind::ReturnStatement)
         );
+    }
+
+    #[test]
+    fn a_child_listed_twice_is_rejected_with_its_field() {
+        let nid = |raw| NodeId::new(raw).expect("non-zero");
+        let repeated = nid(5);
+        let result =
+            Statement::while_statement(node(1, CoreNodeKind::WhileStatement), repeated, repeated);
+
+        assert_eq!(
+            result,
+            Err(StatementError::InvalidChildReference { field: "body" })
+        );
+
+        let result = Statement::block(
+            node(2, CoreNodeKind::Statement),
+            vec![nid(6), nid(7), nid(6)],
+        );
+
+        assert_eq!(
+            result,
+            Err(StatementError::InvalidChildReference {
+                field: "statements"
+            })
+        );
+    }
+
+    #[test]
+    fn const_child_count_matches_its_children() {
+        let nid = |raw| NodeId::new(raw).expect("non-zero");
+        let untyped = StatementKind::Const {
+            pattern: nid(2),
+            type_annotation: None,
+            initializer: nid(3),
+        };
+        let typed = StatementKind::Const {
+            pattern: nid(2),
+            type_annotation: Some(nid(4)),
+            initializer: nid(3),
+        };
+
+        assert_eq!(untyped.child_count(), untyped.child_node_ids().len());
+        assert_eq!(untyped.child_count(), 2);
+        assert_eq!(typed.child_count(), typed.child_node_ids().len());
+        assert_eq!(typed.child_count(), 3);
     }
 }

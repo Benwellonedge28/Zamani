@@ -199,7 +199,7 @@
 //! - ZUIR;
 //! - quantum IR;
 //! - quantum hardware;
-//! - OpenQASM AST;
+//! - `OpenQASM` AST;
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
@@ -638,6 +638,10 @@ impl LetStatement {
     }
 
     /// Replaces the source identifier after validating that it is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LetStatementValidationError`] in these cases: the declaration name is empty.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), LetStatementValidationError> {
         let name = name.into();
 
@@ -650,7 +654,7 @@ impl LetStatement {
     }
 
     /// Sets or removes the source-level type annotation.
-    pub fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
+    pub const fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
         self.type_annotation = type_annotation;
     }
 
@@ -661,7 +665,7 @@ impl LetStatement {
     }
 
     /// Sets or removes the initializer.
-    pub fn set_initializer(&mut self, initializer: Option<NodeId>) {
+    pub const fn set_initializer(&mut self, initializer: Option<NodeId>) {
         self.initializer = initializer;
     }
 
@@ -746,6 +750,10 @@ impl LetStatement {
     /// This method deliberately does not inspect the referenced AST graph.
     /// Graph-level type/category validation belongs to the owning AST
     /// validation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LetStatementValidationError`] in these cases: the embedded node is not classified as `LetStatement`; the declaration name is empty; a child reference points back to this statement; an attribute references this statement itself; an annotation references this statement itself.
     pub fn validate_structure(&self) -> Result<(), LetStatementValidationError> {
         let expected = NodeKind::core(CoreNodeKind::LetStatement);
 
@@ -773,11 +781,11 @@ impl LetStatement {
             });
         }
 
-        if self.attributes.iter().any(|child| *child == id) {
+        if self.attributes.contains(&id) {
             return Err(LetStatementValidationError::SelfAttributeReference);
         }
 
-        if self.annotations.iter().any(|child| *child == id) {
+        if self.annotations.contains(&id) {
             return Err(LetStatementValidationError::SelfAnnotationReference);
         }
 
@@ -798,13 +806,13 @@ impl LetStatement {
 
     /// Returns whether the statement contains attributes.
     #[must_use]
-    pub fn has_attributes(&self) -> bool {
+    pub const fn has_attributes(&self) -> bool {
         !self.attributes.is_empty()
     }
 
     /// Returns whether the statement contains annotations.
     #[must_use]
-    pub fn has_annotations(&self) -> bool {
+    pub const fn has_annotations(&self) -> bool {
         !self.annotations.is_empty()
     }
 
@@ -822,7 +830,7 @@ impl LetStatement {
 
     /// Returns an immutable reference to the common AST node.
     #[must_use]
-    pub fn as_node(&self) -> &Node {
+    pub const fn as_node(&self) -> &Node {
         &self.node
     }
 
@@ -831,7 +839,7 @@ impl LetStatement {
     /// Only metadata can normally be changed through the `Node` API without
     /// changing the source node's structural identity.
     #[must_use]
-    pub fn as_node_mut(&mut self) -> &mut Node {
+    pub const fn as_node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 }
@@ -854,6 +862,10 @@ impl AstNode for LetStatement {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
         /*
          * `NodeId` construction is intentionally kept behind the repository's
@@ -862,7 +874,7 @@ mod tests {
          *
          * The production implementation itself never constructs IDs.
          */
-        NodeId::from_u64(value)
+        nid(value)
     }
 
     #[test]

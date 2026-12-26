@@ -470,7 +470,10 @@ impl ContinueStatement {
     /// Constructs an unlabeled continue statement.
     ///
     /// This is the canonical constructor for the current Zamani grammar.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`None`] when a structural invariant does not hold.
     pub fn unlabeled(node: Node) -> ContinueStatementResult<Self> {
         Self::new(node, None)
     }
@@ -495,7 +498,7 @@ impl ContinueStatement {
     /// Returns the previous label.
     ///
     /// This operation does not perform semantic label resolution.
-    pub fn replace_label(&mut self, label: Option<NodeId>) -> Option<NodeId> {
+    pub const fn replace_label(&mut self, label: Option<NodeId>) -> Option<NodeId> {
         core::mem::replace(&mut self.label, label)
     }
 
@@ -510,7 +513,7 @@ impl ContinueStatement {
     /// Only common node metadata can be modified through [`Node`]'s public
     /// mutation API; semantic information is not stored here.
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -566,6 +569,10 @@ impl ContinueStatement {
     /// lexically contained by a loop.
     ///
     /// Those checks require the complete AST graph and semantic context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinueStatementError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> ContinueStatementResult<()> {
         let expected = NodeKind::core(CoreNodeKind::ContinueStatement);
 
@@ -600,7 +607,6 @@ impl AstNode for ContinueStatement {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::node_id::NodeId;
     use crate::frontend::ast::node::source::Span;
 

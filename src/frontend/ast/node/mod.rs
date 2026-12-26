@@ -597,11 +597,9 @@ pub mod effects;
 pub mod expressions;
 pub mod generics;
 pub mod paths;
-#[cfg(feature = "full")]
 pub mod patterns;
 pub mod program;
 pub mod resources;
-#[cfg(feature = "full")]
 pub mod statements;
 pub mod types;
 

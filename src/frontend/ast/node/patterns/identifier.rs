@@ -510,7 +510,7 @@ impl IdentifierPattern {
     /// length limit.
     #[must_use]
     #[inline]
-    pub fn name_byte_len(&self) -> usize {
+    pub const fn name_byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -526,7 +526,7 @@ impl IdentifierPattern {
     /// Returns whether the spelling is empty.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
@@ -551,7 +551,6 @@ impl IdentifierPattern {
     /// Returns an empty child-node iterator.
     ///
     /// The explicit empty slice keeps traversal allocation-free.
-    #[must_use]
     #[inline]
     pub fn child_node_ids(&self) -> std::slice::Iter<'_, NodeId> {
         static CHILDREN: [NodeId; 0] = [];
@@ -588,6 +587,10 @@ impl IdentifierPattern {
     ///
     /// Lexical legality of non-empty names remains the responsibility of the
     /// lexer/parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentifierPatternValidationError`] in these cases: the identifier spelling is empty.
     pub fn set_name(
         &mut self,
         name: impl Into<String>,
@@ -605,7 +608,7 @@ impl IdentifierPattern {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -615,7 +618,7 @@ impl IdentifierPattern {
     /// transformations.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -645,6 +648,10 @@ impl IdentifierPattern {
     /// - capability analysis;
     /// - quantum analysis;
     /// - target validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentifierPatternValidationError`] in these cases: the embedded common node is classified as something other than the native identifier kind; the identifier spelling is empty.
     pub fn validate_structure(&self) -> Result<(), IdentifierPatternValidationError> {
         if !self.has_expected_kind() {
             return Err(IdentifierPatternValidationError::InvalidNodeKind {
@@ -792,7 +799,6 @@ mod tests {
 
         assert!(pattern.is_leaf());
         assert_eq!(pattern.child_count(), 0);
-        assert!(pattern.has_nested_pattern());
         assert!(!pattern.has_nested_pattern());
         assert_eq!(pattern.child_node_ids().count(), 0);
     }

@@ -376,6 +376,9 @@ pub enum CoreNodeKind {
     /// Wildcard pattern.
     WildcardPattern,
 
+    /// Reference pattern (`&p`, `&mut p`).
+    ReferencePattern,
+
     /// Identifier.
     Identifier,
 
@@ -542,6 +545,7 @@ impl CoreNodeKind {
             Self::Type => "type",
             Self::Pattern => "pattern",
             Self::WildcardPattern => "wildcard-pattern",
+            Self::ReferencePattern => "reference-pattern",
             Self::Identifier => "identifier",
             Self::Literal => "literal",
             Self::UnaryExpression => "unary-expression",
@@ -620,7 +624,9 @@ impl CoreNodeKind {
 
             Self::Type => CoreNodeCategory::Type,
 
-            Self::Pattern | Self::WildcardPattern => CoreNodeCategory::Pattern,
+            Self::Pattern | Self::WildcardPattern | Self::ReferencePattern => {
+                CoreNodeCategory::Pattern
+            }
 
             Self::Identifier | Self::Literal => CoreNodeCategory::PrimaryExpression,
 
@@ -1216,6 +1222,7 @@ mod tests {
             CoreNodeKind::Type,
             CoreNodeKind::Pattern,
             CoreNodeKind::WildcardPattern,
+            CoreNodeKind::ReferencePattern,
             CoreNodeKind::Identifier,
             CoreNodeKind::Literal,
             CoreNodeKind::UnaryExpression,

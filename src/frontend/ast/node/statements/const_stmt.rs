@@ -430,6 +430,10 @@ impl ConstStatement {
     ///
     /// - the node kind is `ConstStatement`;
     /// - the source name is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: the supplied common node has the wrong AST classification; a constant statement cannot have an empty source identifier.
     pub fn try_from_node(
         node: Node,
         name: impl Into<String>,
@@ -449,14 +453,6 @@ impl ConstStatement {
             return Err(ConstStatementError::EmptyName);
         }
 
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
         Ok(Self {
             node,
             name,
@@ -474,6 +470,10 @@ impl ConstStatement {
     ///
     /// Construction validates all locally knowable invariants and therefore
     /// returns a `Result` instead of hiding invalid AST state behind a panic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: a constant statement cannot have an empty source identifier.
     pub fn new(
         id: NodeId,
         span: Span,
@@ -488,14 +488,6 @@ impl ConstStatement {
             return Err(ConstStatementError::EmptyName);
         }
 
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::ConstStatement),
@@ -507,6 +499,10 @@ impl ConstStatement {
     }
 
     /// Creates a constant statement with default node metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -538,6 +534,10 @@ impl ConstStatement {
     ///
     /// The only local invariant enforced here is that the identifier cannot be
     /// empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: a constant statement cannot have an empty source identifier.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ConstStatementError> {
         let name = name.into();
 
@@ -559,14 +559,14 @@ impl ConstStatement {
     /// Replaces the optional explicit type annotation.
     ///
     /// `None` removes the annotation.
-    pub fn set_type_annotation(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub const fn set_type_annotation(
         &mut self,
         type_annotation: Option<NodeId>,
     ) -> Result<(), ConstStatementError> {
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
         self.type_annotation = type_annotation;
         Ok(())
     }
@@ -582,11 +582,11 @@ impl ConstStatement {
     ///
     /// The value must always reference a real AST node. Whether that node is
     /// semantically a valid constant expression is decided later.
-    pub fn set_value(&mut self, value: NodeId) -> Result<(), ConstStatementError> {
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub const fn set_value(&mut self, value: NodeId) -> Result<(), ConstStatementError> {
         self.value = value;
         Ok(())
     }
@@ -606,21 +606,21 @@ impl ConstStatement {
     }
 
     /// Appends an attribute while preserving source order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
     pub fn push_attribute(&mut self, attribute: NodeId) -> Result<(), ConstStatementError> {
-        if attribute == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidAttributeId);
-        }
-
         self.attributes.push(attribute);
         Ok(())
     }
 
     /// Appends an annotation while preserving source order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
     pub fn push_annotation(&mut self, annotation: NodeId) -> Result<(), ConstStatementError> {
-        if annotation == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidAnnotationId);
-        }
-
         self.annotations.push(annotation);
         Ok(())
     }
@@ -662,6 +662,10 @@ impl ConstStatement {
     /// Cross-node validation, including checking that child IDs actually exist
     /// and point to nodes of the appropriate kinds, belongs to the AST
     /// validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: the supplied common node has the wrong AST classification; a constant statement cannot have an empty source identifier.
     pub fn validate_structure(&self) -> Result<(), ConstStatementError> {
         if !matches!(
             self.node.kind().as_core(),
@@ -675,22 +679,6 @@ impl ConstStatement {
 
         if self.name.is_empty() {
             return Err(ConstStatementError::EmptyName);
-        }
-
-        if self.value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(self.type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
-        if self.attributes.iter().any(|id| *id == NodeId::INVALID) {
-            return Err(ConstStatementError::InvalidAttributeId);
-        }
-
-        if self.annotations.iter().any(|id| *id == NodeId::INVALID) {
-            return Err(ConstStatementError::InvalidAnnotationId);
         }
 
         Ok(())
@@ -825,34 +813,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_value_id() {
-        let result = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            NodeId::INVALID,
-        );
-
-        assert_eq!(result, Err(ConstStatementError::InvalidValueId));
-    }
-
-    #[test]
-    fn rejects_invalid_type_annotation_id() {
-        let result = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            Some(NodeId::INVALID),
-            test_node_id(2),
-        );
-
-        assert_eq!(result, Err(ConstStatementError::InvalidTypeAnnotationId));
-    }
-
-    #[test]
     fn child_order_is_deterministic() {
         let mut statement = ConstStatement::new(
             test_node_id(1),
@@ -915,42 +875,6 @@ mod tests {
         assert_eq!(
             children,
             vec![test_node_id(2), test_node_id(3), test_node_id(4),]
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_attribute_id() {
-        let mut statement = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            test_node_id(2),
-        )
-        .expect("valid constant statement");
-
-        assert_eq!(
-            statement.push_attribute(NodeId::INVALID),
-            Err(ConstStatementError::InvalidAttributeId)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_annotation_id() {
-        let mut statement = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            test_node_id(2),
-        )
-        .expect("valid constant statement");
-
-        assert_eq!(
-            statement.push_annotation(NodeId::INVALID),
-            Err(ConstStatementError::InvalidAnnotationId)
         );
     }
 

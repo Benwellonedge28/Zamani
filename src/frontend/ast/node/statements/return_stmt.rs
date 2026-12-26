@@ -179,7 +179,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM AST;
+//! - `OpenQASM` AST;
 //! - routing;
 //! - scheduling;
 //! - calibration;
@@ -534,7 +534,7 @@ impl ReturnStatement {
     /// The caller is responsible for ensuring that `node` is intended to
     /// represent `CoreNodeKind::ReturnStatement`.
     #[must_use]
-    pub fn from_node(node: Node, value: Option<NodeId>) -> Self {
+    pub const fn from_node(node: Node, value: Option<NodeId>) -> Self {
         Self { node, value }
     }
 
@@ -543,7 +543,12 @@ impl ReturnStatement {
     /// The supplied `id` is used unchanged. ID allocation belongs to the
     /// enclosing parser/builder/AST graph.
     #[must_use]
-    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, value: Option<NodeId>) -> Self {
+    pub const fn new(
+        id: NodeId,
+        span: Span,
+        metadata: NodeMetadata,
+        value: Option<NodeId>,
+    ) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::ReturnStatement),
@@ -569,7 +574,7 @@ impl ReturnStatement {
     /// Replaces the optional returned expression.
     ///
     /// Passing `None` represents a bare `return;`.
-    pub fn set_value(&mut self, value: Option<NodeId>) {
+    pub const fn set_value(&mut self, value: Option<NodeId>) {
         self.value = value;
     }
 
@@ -613,10 +618,7 @@ impl ReturnStatement {
     /// expression.
     #[must_use]
     pub fn child_node_ids(&self) -> Vec<NodeId> {
-        match self.value {
-            Some(value) => vec![value],
-            None => Vec::new(),
-        }
+        self.value.map_or_else(Vec::new, |value| vec![value])
     }
 
     /// Returns the independent schema version for this node contract.
@@ -636,6 +638,10 @@ impl ReturnStatement {
     /// This function deliberately does not inspect the owning AST graph.
     /// Graph existence and node-category checks belong to the AST validation
     /// subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReturnStatementValidationError`] in these cases: the embedded node does not have `ReturnStatement` classification; the optional return value references the return node itself.
     pub fn validate_structure(&self) -> Result<(), ReturnStatementValidationError> {
         let expected = NodeKind::core(CoreNodeKind::ReturnStatement);
 
@@ -654,7 +660,7 @@ impl ReturnStatement {
 
     /// Returns immutable access to the common AST node.
     #[must_use]
-    pub fn as_node(&self) -> &Node {
+    pub const fn as_node(&self) -> &Node {
         &self.node
     }
 
@@ -662,7 +668,7 @@ impl ReturnStatement {
     ///
     /// Identity and node classification remain encapsulated by [`Node`].
     #[must_use]
-    pub fn as_node_mut(&mut self) -> &mut Node {
+    pub const fn as_node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 }

@@ -625,7 +625,7 @@ impl fmt::Display for LoopStatementValidationError {
             }
 
             Self::SelfReference { role } => {
-                write!(formatter, "loop statement {role} references itself",)
+                write!(formatter, "loop statement {role} references itself")
             }
         }
     }
@@ -652,13 +652,13 @@ impl LoopStatement {
     /// The caller is responsible for providing a node whose kind matches
     /// `kind`.
     #[must_use]
-    pub fn from_node(node: Node, kind: LoopKind) -> Self {
+    pub const fn from_node(node: Node, kind: LoopKind) -> Self {
         Self { node, kind }
     }
 
     /// Constructs a canonical `while` loop.
     #[must_use]
-    pub fn while_loop(
+    pub const fn while_loop(
         id: NodeId,
         span: crate::frontend::ast::node::source::Span,
         metadata: crate::frontend::ast::node::metadata::NodeMetadata,
@@ -677,7 +677,7 @@ impl LoopStatement {
 
     /// Constructs a canonical `for` loop.
     #[must_use]
-    pub fn for_loop(
+    pub const fn for_loop(
         id: NodeId,
         span: crate::frontend::ast::node::source::Span,
         metadata: crate::frontend::ast::node::metadata::NodeMetadata,
@@ -771,6 +771,10 @@ impl LoopStatement {
     /// Performs local structural validation.
     ///
     /// This method intentionally does not dereference child IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopStatementValidationError`] in these cases: the embedded node kind does not match the loop variant; a child points back to this loop node.
     pub fn validate_structure(&self) -> Result<(), LoopStatementValidationError> {
         let expected = NodeKind::core(self.kind.core_node_kind());
 
@@ -824,7 +828,7 @@ impl LoopStatement {
 
     /// Returns mutable access to the embedded canonical AST node.
     #[must_use]
-    pub fn as_node_mut(&mut self) -> &mut Node {
+    pub const fn as_node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -843,7 +847,7 @@ impl LoopStatement {
     /// Replaces the `while` condition.
     ///
     /// Returns `false` when this is not a `while` loop.
-    pub fn set_while_condition(&mut self, condition: NodeId) -> bool {
+    pub const fn set_while_condition(&mut self, condition: NodeId) -> bool {
         match &mut self.kind {
             LoopKind::While {
                 condition: current, ..
@@ -857,7 +861,7 @@ impl LoopStatement {
     }
 
     /// Replaces the loop body.
-    pub fn set_body(&mut self, body: NodeId) {
+    pub const fn set_body(&mut self, body: NodeId) {
         match &mut self.kind {
             LoopKind::While { body: current, .. } | LoopKind::For { body: current, .. } => {
                 *current = body;
@@ -868,7 +872,7 @@ impl LoopStatement {
     /// Replaces the `for` pattern.
     ///
     /// Returns `false` when this is not a `for` loop.
-    pub fn set_for_pattern(&mut self, pattern: NodeId) -> bool {
+    pub const fn set_for_pattern(&mut self, pattern: NodeId) -> bool {
         match &mut self.kind {
             LoopKind::While { .. } => false,
 
@@ -884,7 +888,7 @@ impl LoopStatement {
     /// Replaces the `for` iterable.
     ///
     /// Returns `false` when this is not a `for` loop.
-    pub fn set_for_iterable(&mut self, iterable: NodeId) -> bool {
+    pub const fn set_for_iterable(&mut self, iterable: NodeId) -> bool {
         match &mut self.kind {
             LoopKind::While { .. } => false,
 
