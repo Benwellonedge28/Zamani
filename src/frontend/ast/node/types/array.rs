@@ -352,6 +352,10 @@ impl ArrayType {
     /// policy.
     ///
     /// The default policy does not impose an artificial collection-size limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(
         element: TypeExpr,
         length: Option<TypeValueExpr>,
@@ -365,6 +369,10 @@ impl ArrayType {
     ///
     /// The policy controls compiler-resource protection; it does not become
     /// part of the language-level array type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         element: TypeExpr,
         length: Option<TypeValueExpr>,
@@ -380,6 +388,10 @@ impl ArrayType {
     ///
     /// Returns [`ArrayTypeError::NotArray`] when the expression is another
     /// type variant.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayTypeError`] in these cases: the supplied expression was not an array.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, ArrayTypeError> {
         match value {
             TypeExpr::Array { .. } => Ok(Self(value)),
@@ -391,6 +403,10 @@ impl ArrayType {
 
     /// Attempts to create an [`ArrayType`] from an existing expression and
     /// structurally validates it using the supplied policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayTypeError`] in these cases: the canonical array expression failed structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -408,7 +424,7 @@ impl ArrayType {
     ///
     /// This is the primary compatibility boundary with existing AST code.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -553,12 +569,20 @@ impl ArrayType {
     }
 
     /// Performs canonical structural validation using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
 
     /// Performs canonical structural validation using an explicit compiler
     /// policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -576,7 +600,7 @@ impl ArrayType {
     ///
     /// For every valid `ArrayType`, this returns `"array"`.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -681,16 +705,13 @@ impl<'a> Iterator for ArrayDimensions<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         let current = self.next?;
 
-        match current {
-            TypeExpr::Array { element, .. } => {
-                self.next = Some(element.as_ref());
-                Some(current)
-            }
-            _ => {
-                self.next = None;
-                Some(current)
-            }
-        }
+        self.next = if let TypeExpr::Array { element, .. } = current {
+            Some(element.as_ref())
+        } else {
+            None
+        };
+
+        Some(current)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -705,10 +726,18 @@ impl ArrayType {
     /// The traversal is iterative and therefore does not grow the Rust call
     /// stack with array nesting depth.
     #[must_use]
-    pub fn dimensions_iter(&self) -> ArrayDimensions<'_> {
+    pub const fn dimensions_iter(&self) -> ArrayDimensions<'_> {
         ArrayDimensions {
             next: Some(self.as_type_expr()),
         }
+    }
+}
+
+impl ArrayType {
+    /// Iterates over the array's element type: one item, kept as an
+    /// iterator so an array reads like other type containers.
+    pub fn iter(&self) -> Iter<'_, TypeExpr> {
+        self.into_iter()
     }
 }
 
@@ -832,7 +861,7 @@ mod tests {
 
     #[test]
     fn inference_is_delegated_to_canonical_type_expression() {
-        let array = ArrayType::new(named("_"), None);
+        let array = ArrayType::new(TypeExpr::infer(), None);
 
         assert!(array.requires_inference());
     }
@@ -866,12 +895,12 @@ mod tests {
         let array = ArrayType::new(named("Element"), None);
 
         let policy = TypeValidationPolicy {
-            max_collection_items: Some(0),
+            max_identifier_bytes: Some(3),
             ..TypeValidationPolicy::default()
         };
 
-        // An array itself has one structural element type, so a policy that
-        // permits no collection items must reject its canonical structure.
+        // `Element` is longer than the policy allows, so the array is
+        // rejected only if the policy reaches the canonical validator.
         assert!(array.validate_with_policy(&policy).is_err());
     }
 

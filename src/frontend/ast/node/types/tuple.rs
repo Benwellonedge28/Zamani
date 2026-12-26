@@ -211,7 +211,7 @@
 //!
 //! The parser should construct the canonical expression:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::tuple(elements)
 //! ```
 //!
@@ -391,8 +391,8 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 /// # Examples
 ///
 /// ```
-/// use zamani::frontend::ast::node::types::tuple::TupleType;
-/// use zamani::frontend::ast::node::types::type_expr::TypeExpr;
+/// use zamani_compiler::frontend::ast::node::types::tuple::TupleType;
+/// use zamani_compiler::frontend::ast::node::types::type_expr::TypeExpr;
 ///
 /// let tuple = TupleType::new(vec![
 ///     TypeExpr::name("Left"),
@@ -414,7 +414,7 @@ impl TupleType {
     ///
     /// Use [`Self::try_new`] when immediate validation is required.
     #[must_use]
-    pub fn new(elements: Vec<TypeExpr>) -> Self {
+    pub const fn new(elements: Vec<TypeExpr>) -> Self {
         Self(TypeExpr::tuple(elements))
     }
 
@@ -433,6 +433,10 @@ impl TupleType {
     /// Creates and validates a tuple using the default validation policy.
     ///
     /// The default policy does not impose an artificial tuple-arity limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(elements: Vec<TypeExpr>) -> Result<Self, TypeExprError> {
         let tuple = Self::new(elements);
         tuple.validate()?;
@@ -444,6 +448,10 @@ impl TupleType {
     ///
     /// The policy is a compiler invocation concern and does not become part
     /// of the language's tuple semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         elements: Vec<TypeExpr>,
         policy: &TypeValidationPolicy,
@@ -457,6 +465,10 @@ impl TupleType {
     ///
     /// Returns [`TupleTypeError::NotTuple`] when the expression is not a
     /// tuple.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TupleTypeError`] in these cases: the supplied type expression was not a tuple.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, TupleTypeError> {
         match value {
             TypeExpr::Tuple(_) => Ok(Self(value)),
@@ -468,6 +480,10 @@ impl TupleType {
 
     /// Attempts to create a tuple façade and validate the expression using
     /// the supplied compiler policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TupleTypeError`] in these cases: the tuple expression failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -486,7 +502,7 @@ impl TupleType {
     /// This is the primary interoperability boundary with the rest of the
     /// frontend AST.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -566,6 +582,10 @@ impl TupleType {
     /// Performs structural validation using the default policy.
     ///
     /// No language-level tuple-arity limit is introduced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -574,6 +594,10 @@ impl TupleType {
     ///
     /// Any collection limit is supplied by the caller and is therefore not
     /// embedded in the Zamani language semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -591,7 +615,7 @@ impl TupleType {
     ///
     /// Always returns `"tuple"` for a valid `TupleType`.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -734,10 +758,16 @@ mod tests {
             TypeExpr::name("Third"),
         ]);
 
-        assert_eq!(tuple.first().and_then(TypeExpr::name), Some("First"));
-        assert_eq!(tuple.last().and_then(TypeExpr::name), Some("Third"));
+        assert_eq!(
+            tuple.first().and_then(TypeExpr::identifier_name),
+            Some("First")
+        );
+        assert_eq!(
+            tuple.last().and_then(TypeExpr::identifier_name),
+            Some("Third")
+        );
 
-        let names: Vec<&str> = tuple.iter().filter_map(TypeExpr::name).collect();
+        let names: Vec<&str> = tuple.iter().filter_map(TypeExpr::identifier_name).collect();
 
         assert_eq!(names, vec!["First", "Second", "Third"]);
     }
@@ -746,8 +776,8 @@ mod tests {
     fn indexed_access_is_non_panicking() {
         let tuple = TupleType::new(vec![TypeExpr::name("A"), TypeExpr::name("B")]);
 
-        assert_eq!(tuple.get(0).and_then(TypeExpr::name), Some("A"));
-        assert_eq!(tuple.get(1).and_then(TypeExpr::name), Some("B"));
+        assert_eq!(tuple.get(0).and_then(TypeExpr::identifier_name), Some("A"));
+        assert_eq!(tuple.get(1).and_then(TypeExpr::identifier_name), Some("B"));
         assert!(tuple.get(2).is_none());
     }
 
@@ -757,7 +787,10 @@ mod tests {
 
         assert!(tuple.is_singleton());
         assert_eq!(tuple.element_count(), 1);
-        assert_eq!(tuple.first().and_then(TypeExpr::name), Some("Element"));
+        assert_eq!(
+            tuple.first().and_then(TypeExpr::identifier_name),
+            Some("Element")
+        );
     }
 
     #[test]
@@ -867,7 +900,10 @@ mod tests {
             TypeExpr::name("C"),
         ]);
 
-        let names: Vec<&str> = (&tuple).into_iter().filter_map(TypeExpr::name).collect();
+        let names: Vec<&str> = (&tuple)
+            .into_iter()
+            .filter_map(TypeExpr::identifier_name)
+            .collect();
 
         assert_eq!(names, vec!["A", "B", "C"]);
     }

@@ -373,7 +373,7 @@ impl TypeParameter {
 
     /// Creates an unbounded parameter from the canonical parameter-name type.
     #[must_use]
-    pub fn from_name(name: TypeParameterName) -> Self {
+    pub const fn from_name(name: TypeParameterName) -> Self {
         Self {
             name,
             bounds: Vec::new(),
@@ -382,13 +382,13 @@ impl TypeParameter {
 
     /// Creates a parameter from its canonical parts.
     #[must_use]
-    pub fn from_parts(name: TypeParameterName, bounds: Vec<TypeExpr>) -> Self {
+    pub const fn from_parts(name: TypeParameterName, bounds: Vec<TypeExpr>) -> Self {
         Self { name, bounds }
     }
 
     /// Returns the canonical source-level parameter name.
     #[must_use]
-    pub fn name(&self) -> &TypeParameterName {
+    pub const fn name(&self) -> &TypeParameterName {
         &self.name
     }
 
@@ -418,19 +418,19 @@ impl TypeParameter {
 
     /// Returns the number of bounds.
     #[must_use]
-    pub fn bound_count(&self) -> usize {
+    pub const fn bound_count(&self) -> usize {
         self.bounds.len()
     }
 
     /// Returns whether the parameter has no explicit bounds.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.bounds.is_empty()
     }
 
     /// Returns whether the parameter has at least one explicit bound.
     #[must_use]
-    pub fn is_bounded(&self) -> bool {
+    pub const fn is_bounded(&self) -> bool {
         !self.bounds.is_empty()
     }
 
@@ -496,6 +496,10 @@ impl TypeParameter {
     /// Validates the parameter using the canonical default type policy.
     ///
     /// This validates structure, not semantic generic constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -504,6 +508,10 @@ impl TypeParameter {
     ///
     /// Explicit policy limits are safety/resource controls and are not
     /// language-level limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         validate_parameter_name(&self.name, policy)?;
 
@@ -593,7 +601,7 @@ impl From<TypeParameterName> for TypeParameter {
 
 impl From<TypeParameter> for TypeExpr {
     fn from(parameter: TypeParameter) -> Self {
-        TypeExpr::GenericParameter(parameter.name)
+        Self::GenericParameter(parameter.name)
     }
 }
 
@@ -891,6 +899,6 @@ mod tests {
             TypeParameter::schema_version(),
             GENERIC_PARAMETER_SCHEMA_VERSION
         );
-        assert!(GENERIC_PARAMETER_SCHEMA_VERSION > 0);
+        const { assert!(GENERIC_PARAMETER_SCHEMA_VERSION > 0) };
     }
 }

@@ -499,7 +499,7 @@ impl TypeBounds {
 
     /// Creates bounds from an owned vector while preserving source order.
     #[must_use]
-    pub fn from_vec(bounds: Vec<TypeExpr>) -> Self {
+    pub const fn from_vec(bounds: Vec<TypeExpr>) -> Self {
         Self(bounds)
     }
 
@@ -507,6 +507,10 @@ impl TypeBounds {
     ///
     /// Source order is the iterator order.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "kept for existing callers; `FromIterator` is also implemented"
+    )]
     pub fn from_iter<I>(bounds: I) -> Self
     where
         I: IntoIterator<Item = TypeExpr>,
@@ -535,13 +539,13 @@ impl TypeBounds {
     ///
     /// This is a source-level collection size, not a machine-resource count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether there are no bounds.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
@@ -627,6 +631,10 @@ impl TypeBounds {
     /// Validates all contained type expressions with the default policy.
     ///
     /// Semantic validity as a generic constraint is intentionally not checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -636,6 +644,10 @@ impl TypeBounds {
     ///
     /// The policy is a compiler input and is not part of Zamani language
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         for bound in &self.0 {
             bound.validate_with_policy(policy)?;

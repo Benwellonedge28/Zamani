@@ -44,7 +44,7 @@
 //!
 //! The authoritative representation remains:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Unit
 //! ```
 //!
@@ -78,7 +78,7 @@
 //!
 //! `type_expr.rs` owns the canonical representation:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Unit
 //! ```
 //!
@@ -174,11 +174,11 @@
 //!
 //! Parser recovery remains a parser responsibility.
 //!
-//! # TypeExpr integration
+//! # `TypeExpr` integration
 //!
 //! `UnitType` is a typed view over:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Unit
 //! ```
 //!
@@ -417,7 +417,7 @@
 //!
 //! Existing code using:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Unit
 //! ```
 //!
@@ -470,7 +470,7 @@ impl UnitType {
     /// Construction cannot fail because this constructor directly establishes
     /// the representation invariant.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self(TypeExpr::Unit)
     }
 
@@ -479,7 +479,7 @@ impl UnitType {
     /// This is the primary interoperability boundary with the rest of the
     /// frontend AST.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -494,7 +494,7 @@ impl UnitType {
     /// Since `TypeExpr::Unit` contains no payload, this does not clone a
     /// subtree or allocate.
     #[must_use]
-    pub fn to_type_expr(&self) -> TypeExpr {
+    pub const fn to_type_expr(&self) -> TypeExpr {
         TypeExpr::Unit
     }
 
@@ -511,6 +511,10 @@ impl UnitType {
     ///
     /// Unit has no child structure, so validation is delegated to the
     /// authoritative `TypeExpr` validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -520,6 +524,10 @@ impl UnitType {
     ///
     /// The policy is supplied by the compiler and does not become part of the
     /// AST representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -527,6 +535,10 @@ impl UnitType {
     /// Attempts to create a `UnitType` from an existing [`TypeExpr`].
     ///
     /// Only `TypeExpr::Unit` is accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitTypeError`] in these cases: the supplied expression was a different type-expression variant.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, UnitTypeError> {
         match value {
             TypeExpr::Unit => Ok(Self(TypeExpr::Unit)),
@@ -538,6 +550,10 @@ impl UnitType {
 
     /// Attempts to create a `UnitType` from an existing [`TypeExpr`] and
     /// validates it with an explicit compiler policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitTypeError`] in these cases: the supplied expression was `Unit` but failed canonical structural validation under the requested compiler policy.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -794,7 +810,6 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "serde_json")]
     #[test]
     fn serde_round_trip_preserves_unit() {
         let original = UnitType::new();

@@ -438,7 +438,7 @@ impl GenericArgument {
     /// Structural validation may be performed later using [`Self::validate`]
     /// or [`Self::validate_with_policy`].
     #[must_use]
-    pub fn new(value: TypeExpr) -> Self {
+    pub const fn new(value: TypeExpr) -> Self {
         Self(value)
     }
 
@@ -447,6 +447,10 @@ impl GenericArgument {
     ///
     /// The returned value is guaranteed to contain a structurally valid
     /// `TypeExpr`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(value: TypeExpr) -> Result<Self, TypeExprError> {
         let argument = Self::new(value);
         argument.validate()?;
@@ -458,6 +462,10 @@ impl GenericArgument {
     ///
     /// The policy belongs to the compilation invocation rather than to the
     /// language representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -471,7 +479,7 @@ impl GenericArgument {
     ///
     /// This is the primary integration boundary with existing AST code.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -498,6 +506,10 @@ impl GenericArgument {
     }
 
     /// Performs structural validation using the canonical default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -505,6 +517,10 @@ impl GenericArgument {
     /// Performs structural validation using an explicit compiler policy.
     ///
     /// No language-level machine/resource limit is introduced here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -522,7 +538,7 @@ impl GenericArgument {
     /// This method is useful for diagnostics and tooling without requiring
     /// consumers to depend on the internal enum representation.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -568,7 +584,7 @@ impl GenericArgument {
     /// For example, the argument `Vec<Int>` is itself a generic type
     /// expression.
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         matches!(self.0, TypeExpr::Generic { .. })
     }
 
@@ -591,7 +607,7 @@ impl GenericArgument {
     ///
     /// The returned slice preserves source order.
     #[must_use]
-    pub fn generic_arguments(&self) -> Option<&[TypeExpr]> {
+    pub const fn generic_arguments(&self) -> Option<&[TypeExpr]> {
         match &self.0 {
             TypeExpr::Generic { arguments, .. } => Some(arguments.as_slice()),
             _ => None,
@@ -678,6 +694,10 @@ where
 /// This helper deliberately does not impose an argument-count limit.
 ///
 /// Any compiler resource limit must be represented by the supplied policy.
+///
+/// # Errors
+///
+/// Returns a [`GenericArgumentValidationError`] in these cases: one argument failed canonical type-expression validation.
 pub fn validate_all(
     arguments: &[GenericArgument],
     policy: &TypeValidationPolicy,
@@ -823,7 +843,7 @@ mod tests {
     fn inference_status_delegates_to_type_expr() {
         let argument = GenericArgument::new(TypeExpr::generic(
             type_name("Container"),
-            vec![TypeExpr::generic_parameter("T")],
+            vec![TypeExpr::infer()],
         ));
 
         assert!(argument.requires_inference());
@@ -887,7 +907,8 @@ mod tests {
         ));
 
         assert_eq!(argument.to_source_string(), "Register<N>");
-        assert!(argument.requires_inference());
+        // A named generic parameter is resolved, not inferred.
+        assert!(!argument.requires_inference());
     }
 
     #[test]

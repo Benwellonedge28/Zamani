@@ -358,7 +358,7 @@
 //!
 //! The parser may use `PointerType` when a strongly typed façade is useful.
 //!
-//! ## TypeExpr
+//! ## `TypeExpr`
 //!
 //! `PointerType::into_type_expr()` produces the canonical pointer variant.
 //!
@@ -478,8 +478,8 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 /// # Example
 ///
 /// ```
-/// use crate::frontend::ast::node::types::pointer::PointerType;
-/// use crate::frontend::ast::node::types::type_expr::TypeExpr;
+/// use zamani_compiler::frontend::ast::node::types::pointer::PointerType;
+/// use zamani_compiler::frontend::ast::node::types::type_expr::TypeExpr;
 ///
 /// let pointer = PointerType::shared(TypeExpr::name("Element"));
 ///
@@ -549,6 +549,10 @@ impl PointerType {
     ///
     /// This is useful at parser/deserializer boundaries where the caller wants
     /// structural validation immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PointerTypeError`] when a structural invariant does not hold.
     pub fn try_new(inner: TypeExpr) -> Result<Self, PointerTypeError> {
         Self::try_new_with_policy(false, inner, &TypeValidationPolicy::default())
     }
@@ -558,6 +562,10 @@ impl PointerType {
     ///
     /// The policy is supplied by the caller so this module introduces no
     /// hidden depth or size limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PointerTypeError`] in these cases: the supplied pointer expression failed canonical structural validation.
     pub fn try_new_with_policy(
         mutable: bool,
         inner: TypeExpr,
@@ -577,6 +585,10 @@ impl PointerType {
     /// Returns the original expression as an error when it is not a pointer.
     ///
     /// This operation does not perform semantic validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PointerTypeError`] in these cases: the supplied expression was not a pointer type.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, PointerTypeError> {
         match value {
             TypeExpr::Pointer { .. } => Ok(Self(value)),
@@ -588,6 +600,10 @@ impl PointerType {
 
     /// Extracts a `PointerType` from a canonical [`TypeExpr`] after structural
     /// validation under the supplied policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PointerTypeError`] in these cases: the supplied pointer expression failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -604,7 +620,7 @@ impl PointerType {
     /// This is a source-level property only. It does not determine whether a
     /// particular operation may legally mutate the pointee.
     #[must_use]
-    pub fn is_mutable(&self) -> bool {
+    pub const fn is_mutable(&self) -> bool {
         match &self.0 {
             TypeExpr::Pointer { mutable, .. } => *mutable,
 
@@ -618,7 +634,7 @@ impl PointerType {
 
     /// Returns whether this pointer is marked immutable.
     #[must_use]
-    pub fn is_shared(&self) -> bool {
+    pub const fn is_shared(&self) -> bool {
         !self.is_mutable()
     }
 
@@ -648,7 +664,7 @@ impl PointerType {
 
     /// Returns the canonical underlying [`TypeExpr`].
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -678,6 +694,10 @@ impl PointerType {
     /// - pointer safety analysis;
     /// - address-space checking;
     /// - target validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -686,6 +706,10 @@ impl PointerType {
     ///
     /// Explicit policies allow compiler resource limits without putting
     /// machine-dependent constants into the AST representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -701,7 +725,7 @@ impl PointerType {
     ///
     /// For a valid `PointerType`, this is always `"Pointer"`.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -889,7 +913,7 @@ mod tests {
     #[test]
     fn conversion_to_type_expr_preserves_structure() {
         let pointer = PointerType::mutable(TypeExpr::name("Element"));
-        let expression = pointer.clone().into_type_expr();
+        let expression = pointer.into_type_expr();
 
         assert_eq!(
             expression,
@@ -923,7 +947,7 @@ mod tests {
         assert_eq!(
             error,
             PointerTypeError::NotPointer {
-                actual: "Identifier".to_owned(),
+                actual: "identifier".to_owned(),
             }
         );
     }
@@ -964,25 +988,25 @@ mod tests {
 
     #[test]
     fn generic_pointee_is_not_hardware_specific() {
-        let pointee = TypeExpr::Generic {
+        let target = TypeExpr::Generic {
             base: Box::new(TypeExpr::name("Resource")),
             arguments: vec![TypeExpr::name("T")],
         };
 
-        let pointer = PointerType::shared(pointee.clone());
+        let pointer = PointerType::shared(target.clone());
 
-        assert_eq!(pointer.inner(), &pointee);
+        assert_eq!(pointer.inner(), &target);
         assert_eq!(pointer.to_source_string(), "*Resource<T>");
     }
 
     #[test]
     fn quantum_pointee_remains_source_level() {
-        let pointee = TypeExpr::Quantum(Box::new(TypeExpr::name("Q")));
+        let target = TypeExpr::Quantum(Box::new(TypeExpr::name("Q")));
 
-        let pointer = PointerType::shared(pointee.clone());
+        let pointer = PointerType::shared(target.clone());
 
-        assert_eq!(pointer.inner(), &pointee);
-        assert!(pointer.to_source_string().starts_with("*"));
+        assert_eq!(pointer.inner(), &target);
+        assert!(pointer.to_source_string().starts_with('*'));
     }
 
     #[test]

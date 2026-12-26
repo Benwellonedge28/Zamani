@@ -319,8 +319,8 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 /// # Example
 ///
 /// ```
-/// use zamani::frontend::ast::node::types::generic::GenericType;
-/// use zamani::frontend::ast::node::types::type_expr::TypeExpr;
+/// use zamani_compiler::frontend::ast::node::types::generic::GenericType;
+/// use zamani_compiler::frontend::ast::node::types::type_expr::TypeExpr;
 ///
 /// let generic = GenericType::new(
 ///     TypeExpr::name("Container"),
@@ -354,6 +354,10 @@ impl GenericType {
     ///
     /// The default policy imposes no artificial collection or identifier
     /// limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(base: TypeExpr, arguments: Vec<TypeExpr>) -> Result<Self, TypeExprError> {
         let generic = Self::new(base, arguments);
         generic.validate()?;
@@ -365,6 +369,10 @@ impl GenericType {
     ///
     /// The policy belongs to the compilation invocation rather than to the
     /// language representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         base: TypeExpr,
         arguments: Vec<TypeExpr>,
@@ -379,6 +387,10 @@ impl GenericType {
     ///
     /// Returns [`GenericTypeError::NotGeneric`] when the expression is not a
     /// generic type application.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericTypeError`] in these cases: the supplied type expression was not a generic application.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, GenericTypeError> {
         match value {
             TypeExpr::Generic { .. } => Ok(Self(value)),
@@ -392,6 +404,10 @@ impl GenericType {
     ///
     /// This is useful at parser/AST boundaries where a generic expression has
     /// already been structurally validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GenericTypeError`] in these cases: the generic expression failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -409,7 +425,7 @@ impl GenericType {
     ///
     /// This is the primary interoperability boundary with existing AST code.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -503,6 +519,10 @@ impl GenericType {
     }
 
     /// Performs structural validation using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -510,6 +530,10 @@ impl GenericType {
     /// Performs structural validation using an explicit compiler policy.
     ///
     /// No language-level maximum is introduced by this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -527,7 +551,7 @@ impl GenericType {
     ///
     /// Always returns `"generic"` for a valid `GenericType`.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 

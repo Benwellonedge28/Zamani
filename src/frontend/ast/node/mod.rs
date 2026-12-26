@@ -596,7 +596,6 @@ pub mod domains;
 pub mod effects;
 #[cfg(feature = "full")]
 pub mod expressions;
-#[cfg(feature = "full")]
 pub mod generics;
 pub mod paths;
 #[cfg(feature = "full")]
@@ -605,7 +604,6 @@ pub mod program;
 pub mod resources;
 #[cfg(feature = "full")]
 pub mod statements;
-#[cfg(feature = "full")]
 pub mod types;
 
 // =============================================================================

@@ -132,7 +132,7 @@
 //!
 //! The single authoritative representation is:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Optional(Box<TypeExpr>)
 //! ```
 //!
@@ -223,7 +223,7 @@
 //! Parser recovery may construct an incomplete nested `TypeExpr`; complete
 //! structural validation occurs through the canonical validation API.
 //!
-//! ## TypeExpr
+//! ## `TypeExpr`
 //!
 //! `OptionalType` is a typed view of `TypeExpr::Optional`.
 //!
@@ -461,7 +461,7 @@
 //!
 //! Existing code that directly constructs:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Optional(Box::new(inner))
 //! ```
 //!
@@ -529,6 +529,10 @@ impl OptionalType {
     ///
     /// The default policy imposes no artificial optional-type depth or size
     /// limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(inner: TypeExpr) -> Result<Self, TypeExprError> {
         Self::try_new_with_policy(inner, &TypeValidationPolicy::default())
     }
@@ -538,6 +542,10 @@ impl OptionalType {
     ///
     /// The policy belongs to the compiler invocation rather than the language
     /// representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         inner: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -550,6 +558,10 @@ impl OptionalType {
     ///
     /// Returns [`OptionalTypeError::NotOptional`] when the supplied expression
     /// is another type-expression variant.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptionalTypeError`] in these cases: the supplied type expression was not an optional type.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, OptionalTypeError> {
         match value {
             TypeExpr::Optional(_) => Ok(Self(value)),
@@ -561,6 +573,10 @@ impl OptionalType {
 
     /// Attempts to create an optional façade while also validating the entire
     /// supplied type expression using an explicit compiler policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptionalTypeError`] in these cases: the supplied type expression failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -579,7 +595,7 @@ impl OptionalType {
     /// This is the primary interoperability boundary with the rest of the
     /// frontend AST.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -633,6 +649,10 @@ impl OptionalType {
     /// Performs structural validation using the default compiler policy.
     ///
     /// This does not perform semantic nullability or type checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -642,6 +662,10 @@ impl OptionalType {
     /// The policy may impose resource/security limits for a particular
     /// compilation invocation without becoming part of Zamani's language
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -657,7 +681,7 @@ impl OptionalType {
 
     /// Returns the canonical stable `TypeExpr` variant identifier.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -666,7 +690,7 @@ impl OptionalType {
     /// This is an alias of [`Self::as_type_expr`] for typed-façade
     /// interoperability.
     #[must_use]
-    pub fn to_type_expr(&self) -> &TypeExpr {
+    pub const fn to_type_expr(&self) -> &TypeExpr {
         self.as_type_expr()
     }
 
@@ -992,7 +1016,7 @@ mod tests {
         let optional = OptionalType::new(inner);
 
         assert!(optional.validate().is_ok());
-        assert!(optional.to_source_string().starts_with("?"));
+        assert!(optional.to_source_string().starts_with('?'));
     }
 
     #[test]
@@ -1011,7 +1035,7 @@ mod tests {
 
         let policy = TypeValidationPolicy {
             max_collection_items: None,
-            max_identifier_bytes: Some(5),
+            max_identifier_bytes: Some(4),
             max_extension_namespace_bytes: None,
             max_extension_name_bytes: None,
             max_attribute_value_bytes: None,

@@ -220,7 +220,7 @@
 //! The parser may construct `ReferenceType` when it recognizes reference-type
 //! syntax, then convert it to `TypeExpr`.
 //!
-//! ## TypeExpr
+//! ## `TypeExpr`
 //!
 //! `ReferenceType::into_type_expr()` produces the canonical
 //! `TypeExpr::Reference` representation.
@@ -387,7 +387,7 @@ impl ReferenceType {
 
     /// Returns whether the reference is mutable.
     #[must_use]
-    pub fn is_mutable(&self) -> bool {
+    pub const fn is_mutable(&self) -> bool {
         match &self.0 {
             TypeExpr::Reference { mutable, .. } => *mutable,
             // The invariant of this wrapper guarantees this branch is
@@ -399,13 +399,13 @@ impl ReferenceType {
 
     /// Returns whether the reference is immutable.
     #[must_use]
-    pub fn is_shared(&self) -> bool {
+    pub const fn is_shared(&self) -> bool {
         !self.is_mutable()
     }
 
     /// Returns the source-level lifetime, if one was explicitly supplied.
     #[must_use]
-    pub fn lifetime(&self) -> Option<&LifetimeName> {
+    pub const fn lifetime(&self) -> Option<&LifetimeName> {
         match &self.0 {
             TypeExpr::Reference { lifetime, .. } => lifetime.as_ref(),
             _ => None,
@@ -425,7 +425,7 @@ impl ReferenceType {
 
     /// Returns the canonical underlying [`TypeExpr`].
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -448,6 +448,10 @@ impl ReferenceType {
     ///
     /// Semantic lifetime/ownership/borrow validation is deliberately not
     /// performed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), super::type_expr::TypeExprError> {
         self.0.validate()
     }
@@ -455,6 +459,10 @@ impl ReferenceType {
     /// Performs structural validation using an explicit compiler policy.
     ///
     /// Policy limits are safety/resource limits, not language semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(
         &self,
         policy: &TypeValidationPolicy,
@@ -477,7 +485,7 @@ impl ReferenceType {
 
     /// Returns whether this reference has an explicit lifetime.
     #[must_use]
-    pub fn has_explicit_lifetime(&self) -> bool {
+    pub const fn has_explicit_lifetime(&self) -> bool {
         self.lifetime().is_some()
     }
 
@@ -582,7 +590,11 @@ impl fmt::Display for NotReferenceType {
 /// distinguish an invalid reference conversion from the original AST value.
 impl ReferenceType {
     /// Attempts to interpret a type expression as a reference.
-    pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, (NotReferenceType, TypeExpr)> {
+    ///
+    /// # Errors
+    ///
+    /// Returns the original expression with [`NotReferenceType`] when it is not a reference type.
+    pub const fn try_from_type_expr(value: TypeExpr) -> Result<Self, (NotReferenceType, TypeExpr)> {
         match value {
             TypeExpr::Reference { .. } => Ok(Self(value)),
             other => Err((NotReferenceType, other)),
@@ -640,7 +652,7 @@ mod tests {
     #[test]
     fn converts_to_canonical_type_expr() {
         let inner = TypeExpr::Identifier(TypePath::single("Value"));
-        let reference = ReferenceType::shared(inner.clone());
+        let reference = ReferenceType::shared(inner);
 
         let type_expr = reference.into_type_expr();
 

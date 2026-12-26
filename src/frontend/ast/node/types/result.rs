@@ -15,7 +15,7 @@
 //! parser
 //!     │
 //!     ▼
-//! TypeExpr::Result(ok, error)
+//! TypeExpr::Result { ok, error }
 //!     │
 //!     ├── ResultType (this façade)
 //!     │
@@ -45,7 +45,7 @@
 //! The authoritative representation remains:
 //!
 //! ```text
-//! TypeExpr::Result(Box<TypeExpr>, Box<TypeExpr>)
+//! TypeExpr::Result { ok: Box<TypeExpr>, error: Box<TypeExpr> }
 //! ```
 //!
 //! The first child is the successful-value type.
@@ -251,7 +251,7 @@
 //!
 //! ```text
 //! parser
-//!     → TypeExpr::Result(ok, error)
+//!     → TypeExpr::Result { ok, error }
 //! ```
 //!
 //! It may use `ResultType` as a focused construction/inspection API, but the
@@ -261,7 +261,7 @@
 //! Complete structural validity is established by the canonical type-expression
 //! validation system.
 //!
-//! # TypeExpr integration
+//! # `TypeExpr` integration
 //!
 //! `ResultType::into_type_expr()` returns the canonical
 //! `TypeExpr::Result` representation.
@@ -288,7 +288,7 @@
 //! Semantic analysis consumes:
 //!
 //! ```text
-//! TypeExpr::Result(ok, error)
+//! TypeExpr::Result { ok, error }
 //! ```
 //!
 //! and resolves both branches independently.
@@ -299,7 +299,7 @@
 //! ResultType
 //!     │
 //!     ▼
-//! TypeExpr::Result(ok, error)
+//! TypeExpr::Result { ok, error }
 //!     │
 //!     ├── resolve(ok)
 //!     │
@@ -509,8 +509,8 @@
 //!
 //! Existing code using:
 //!
-//! ```rust
-//! TypeExpr::Result(Box::new(ok), Box::new(error))
+//! ```text
+//! TypeExpr::Result { ok: Box::new(ok), error: Box::new(error) }
 //! ```
 //!
 //! remains the canonical form.
@@ -567,7 +567,7 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 /// The canonical AST representation remains:
 ///
 /// ```text
-/// TypeExpr::Result(Box<TypeExpr>, Box<TypeExpr>)
+/// TypeExpr::Result { ok: Box<TypeExpr>, error: Box<TypeExpr> }
 /// ```
 ///
 /// `ResultType` provides a focused API without introducing a second AST
@@ -588,7 +588,10 @@ impl ResultType {
     /// No semantic validation is performed here.
     #[must_use]
     pub fn new(ok: TypeExpr, error: TypeExpr) -> Self {
-        Self(TypeExpr::Result(Box::new(ok), Box::new(error)))
+        Self(TypeExpr::Result {
+            ok: Box::new(ok),
+            error: Box::new(error),
+        })
     }
 
     /// Constructs a Result and validates its complete type structure using
@@ -596,6 +599,10 @@ impl ResultType {
     ///
     /// The default policy belongs to the AST validation infrastructure and does
     /// not introduce a Result-specific language limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(ok: TypeExpr, error: TypeExpr) -> Result<Self, TypeExprError> {
         Self::try_new_with_policy(ok, error, &TypeValidationPolicy::default())
     }
@@ -605,6 +612,10 @@ impl ResultType {
     ///
     /// Resource policies are compilation-safety controls, not part of the
     /// source-language representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         ok: TypeExpr,
         error: TypeExpr,
@@ -619,9 +630,13 @@ impl ResultType {
     ///
     /// The supplied expression must already be the canonical
     /// `TypeExpr::Result` variant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultTypeError`] in these cases: the supplied type expression was not a Result expression.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, ResultTypeError> {
         match value {
-            TypeExpr::Result(_, _) => Ok(Self(value)),
+            TypeExpr::Result { .. } => Ok(Self(value)),
             other => Err(ResultTypeError::NotResult {
                 variant: other.variant_name(),
             }),
@@ -630,6 +645,10 @@ impl ResultType {
 
     /// Attempts to construct a `ResultType` from an arbitrary type expression
     /// and validate the complete structure under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultTypeError`] in these cases: the supplied Result expression failed structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -649,7 +668,7 @@ impl ResultType {
     #[must_use]
     pub fn ok(&self) -> &TypeExpr {
         match &self.0 {
-            TypeExpr::Result(ok, _) => ok.as_ref(),
+            TypeExpr::Result { ok, .. } => ok.as_ref(),
             _ => unreachable!("ResultType invariant violated"),
         }
     }
@@ -660,14 +679,14 @@ impl ResultType {
     #[must_use]
     pub fn error(&self) -> &TypeExpr {
         match &self.0 {
-            TypeExpr::Result(_, error) => error.as_ref(),
+            TypeExpr::Result { error, .. } => error.as_ref(),
             _ => unreachable!("ResultType invariant violated"),
         }
     }
 
     /// Returns the canonical underlying type expression.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -726,12 +745,20 @@ impl ResultType {
     /// expression validator.
     ///
     /// Semantic Result rules are intentionally excluded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
 
     /// Validates the complete Result structure using an explicit compiler
     /// validation/resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
@@ -848,7 +875,10 @@ mod tests {
 
     #[test]
     fn canonical_conversion_round_trips() {
-        let value = TypeExpr::Result(Box::new(named("Value")), Box::new(named("Error")));
+        let value = TypeExpr::Result {
+            ok: Box::new(named("Value")),
+            error: Box::new(named("Error")),
+        };
 
         let result = ResultType::try_from_type_expr(value.clone()).expect("Result must convert");
 

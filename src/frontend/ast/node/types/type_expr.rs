@@ -125,7 +125,7 @@
 //!
 //! # External language independence
 //!
-//! OpenQASM, QIR, Q#, Quil, Cirq representations, vendor languages and future
+//! `OpenQASM`, QIR, Q#, Quil, Cirq representations, vendor languages and future
 //! external formats must not be embedded into this type.
 //!
 //! External frontends should lower their source representation into Zamani
@@ -315,6 +315,10 @@ impl TypeName {
 
     /// Creates a type name from a string slice.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "infallible, unlike `FromStr::from_str`; kept for existing callers"
+    )]
     pub fn from_str(name: &str) -> Self {
         Self(Arc::<str>::from(name))
     }
@@ -399,7 +403,7 @@ pub struct TypePath {
 impl TypePath {
     /// Creates a path from ordered segments.
     #[must_use]
-    pub fn new(segments: Vec<TypeName>) -> Self {
+    pub const fn new(segments: Vec<TypeName>) -> Self {
         Self { segments }
     }
 
@@ -434,13 +438,13 @@ impl TypePath {
 
     /// Returns the number of path segments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.segments.len()
     }
 
     /// Returns whether the path has no segments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }
 
@@ -607,14 +611,14 @@ pub enum TypeExpr {
     /// ```
     Generic {
         /// Generic constructor/base type.
-        base: Box<TypeExpr>,
+        base: Box<Self>,
 
         /// Ordered generic arguments.
-        arguments: Vec<TypeExpr>,
+        arguments: Vec<Self>,
     },
 
     /// Tuple type.
-    Tuple(Vec<TypeExpr>),
+    Tuple(Vec<Self>),
 
     /// Fixed or symbolic-size array.
     ///
@@ -622,7 +626,7 @@ pub enum TypeExpr {
     /// explicitly supplied by the syntax.
     Array {
         /// Element type.
-        element: Box<TypeExpr>,
+        element: Box<Self>,
 
         /// Optional source-level length expression.
         ///
@@ -633,15 +637,15 @@ pub enum TypeExpr {
     },
 
     /// Dynamically sized/slice type.
-    Slice(Box<TypeExpr>),
+    Slice(Box<Self>),
 
     /// Function type.
     Function {
         /// Ordered parameter types.
-        parameters: Vec<TypeExpr>,
+        parameters: Vec<Self>,
 
         /// Return type.
-        return_type: Box<TypeExpr>,
+        return_type: Box<Self>,
     },
 
     /// Borrow/reference type.
@@ -653,7 +657,7 @@ pub enum TypeExpr {
         lifetime: Option<LifetimeName>,
 
         /// Referenced type.
-        inner: Box<TypeExpr>,
+        inner: Box<Self>,
     },
 
     /// Raw pointer type.
@@ -664,19 +668,19 @@ pub enum TypeExpr {
         mutable: bool,
 
         /// Pointed-to type.
-        inner: Box<TypeExpr>,
+        inner: Box<Self>,
     },
 
     /// Nullable/optional type.
-    Optional(Box<TypeExpr>),
+    Optional(Box<Self>),
 
     /// Result type.
     Result {
         /// Success type.
-        ok: Box<TypeExpr>,
+        ok: Box<Self>,
 
         /// Error type.
-        error: Box<TypeExpr>,
+        error: Box<Self>,
     },
 
     /// Never type.
@@ -701,13 +705,13 @@ pub enum TypeExpr {
     ///
     /// This is source-level only. Canonicalization and subtype semantics belong
     /// to semantic analysis.
-    Union(Vec<TypeExpr>),
+    Union(Vec<Self>),
 
     /// Intersection type.
     ///
     /// This is source-level only. Canonicalization and trait semantics belong
     /// to semantic analysis.
-    Intersection(Vec<TypeExpr>),
+    Intersection(Vec<Self>),
 
     /// Associated/member type projection.
     ///
@@ -718,7 +722,7 @@ pub enum TypeExpr {
     /// ```
     Associated {
         /// Base type.
-        base: Box<TypeExpr>,
+        base: Box<Self>,
 
         /// Associated type name.
         member: TypeName,
@@ -730,26 +734,26 @@ pub enum TypeExpr {
     /// itself be the result of another type-level computation.
     TypeApplication {
         /// Constructor.
-        constructor: Box<TypeExpr>,
+        constructor: Box<Self>,
 
         /// Ordered arguments.
-        arguments: Vec<TypeExpr>,
+        arguments: Vec<Self>,
     },
 
     /// Quantum resource abstraction.
     ///
     /// This is intentionally a language-level type constructor rather than a
     /// physical qubit representation.
-    Quantum(Box<TypeExpr>),
+    Quantum(Box<Self>),
 
     /// Linear resource type.
-    Linear(Box<TypeExpr>),
+    Linear(Box<Self>),
 
     /// Affine resource type.
-    Affine(Box<TypeExpr>),
+    Affine(Box<Self>),
 
     /// Temporal/resource-lifetime type.
-    Temporal(Box<TypeExpr>),
+    Temporal(Box<Self>),
 
     /// Dependent Pi type.
     ///
@@ -763,10 +767,10 @@ pub enum TypeExpr {
         parameter: TypeParameterName,
 
         /// Parameter type.
-        parameter_type: Box<TypeExpr>,
+        parameter_type: Box<Self>,
 
         /// Body type.
-        body: Box<TypeExpr>,
+        body: Box<Self>,
     },
 
     /// Dependent Sigma type.
@@ -781,19 +785,19 @@ pub enum TypeExpr {
         parameter: TypeParameterName,
 
         /// Parameter type.
-        parameter_type: Box<TypeExpr>,
+        parameter_type: Box<Self>,
 
         /// Body type.
-        body: Box<TypeExpr>,
+        body: Box<Self>,
     },
 
     /// Type identity/equality proposition.
     Identity {
         /// Left-hand type.
-        left: Box<TypeExpr>,
+        left: Box<Self>,
 
         /// Right-hand type.
-        right: Box<TypeExpr>,
+        right: Box<Self>,
     },
 
     /// Higher-kinded type application compatibility form.
@@ -805,7 +809,7 @@ pub enum TypeExpr {
         constructor: TypePath,
 
         /// Applied type.
-        argument: Box<TypeExpr>,
+        argument: Box<Self>,
     },
 
     /// Extensible source-level type construct.
@@ -875,13 +879,13 @@ impl TypeValueExtension {
 
     /// Returns the extension namespace.
     #[must_use]
-    pub fn namespace(&self) -> &TypeName {
+    pub const fn namespace(&self) -> &TypeName {
         &self.namespace
     }
 
     /// Returns the extension name.
     #[must_use]
-    pub fn name(&self) -> &TypeName {
+    pub const fn name(&self) -> &TypeName {
         &self.name
     }
 
@@ -938,13 +942,13 @@ impl TypeExtension {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &TypeName {
+    pub const fn namespace(&self) -> &TypeName {
         &self.namespace
     }
 
     /// Returns the extension-defined type name.
     #[must_use]
-    pub fn name(&self) -> &TypeName {
+    pub const fn name(&self) -> &TypeName {
         &self.name
     }
 
@@ -991,13 +995,13 @@ impl TypeAttribute {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &TypeName {
+    pub const fn namespace(&self) -> &TypeName {
         &self.namespace
     }
 
     /// Returns the name.
     #[must_use]
-    pub fn name(&self) -> &TypeName {
+    pub const fn name(&self) -> &TypeName {
         &self.name
     }
 
@@ -1018,7 +1022,7 @@ impl TypeAttribute {
 /// part of Zamani's language semantics.
 ///
 /// `None` means "do not impose this policy limit here".
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct TypeValidationPolicy {
     /// Maximum number of direct type children in a collection.
     pub max_collection_items: Option<usize>,
@@ -1034,18 +1038,6 @@ pub struct TypeValidationPolicy {
 
     /// Maximum byte length of an extension attribute value.
     pub max_attribute_value_bytes: Option<usize>,
-}
-
-impl Default for TypeValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_collection_items: None,
-            max_identifier_bytes: None,
-            max_extension_namespace_bytes: None,
-            max_extension_name_bytes: None,
-            max_attribute_value_bytes: None,
-        }
-    }
 }
 
 /// Structural validation errors.
@@ -1168,8 +1160,23 @@ impl std::error::Error for TypeExprError {}
 impl TypeExpr {
     /// Creates a named type.
     #[must_use]
-    pub fn named(path: TypePath) -> Self {
+    pub const fn named(path: TypePath) -> Self {
         Self::Identifier(path)
+    }
+
+    /// Creates the inferred type placeholder `_`.
+    #[must_use]
+    pub const fn infer() -> Self {
+        Self::Infer
+    }
+
+    /// Creates a reference to a generic type parameter such as `T`.
+    #[must_use]
+    pub fn generic_parameter<S>(name: S) -> Self
+    where
+        S: Into<TypeParameterName>,
+    {
+        Self::GenericParameter(name.into())
     }
 
     /// Creates a single-segment named type.
@@ -1183,7 +1190,7 @@ impl TypeExpr {
 
     /// Creates a generic type.
     #[must_use]
-    pub fn generic(base: TypeExpr, arguments: Vec<TypeExpr>) -> Self {
+    pub fn generic(base: Self, arguments: Vec<Self>) -> Self {
         Self::Generic {
             base: Box::new(base),
             arguments,
@@ -1192,13 +1199,13 @@ impl TypeExpr {
 
     /// Creates a tuple type.
     #[must_use]
-    pub fn tuple(elements: Vec<TypeExpr>) -> Self {
+    pub const fn tuple(elements: Vec<Self>) -> Self {
         Self::Tuple(elements)
     }
 
     /// Creates an array type.
     #[must_use]
-    pub fn array(element: TypeExpr, length: Option<TypeValueExpr>) -> Self {
+    pub fn array(element: Self, length: Option<TypeValueExpr>) -> Self {
         Self::Array {
             element: Box::new(element),
             length,
@@ -1207,13 +1214,13 @@ impl TypeExpr {
 
     /// Creates a slice type.
     #[must_use]
-    pub fn slice(element: TypeExpr) -> Self {
+    pub fn slice(element: Self) -> Self {
         Self::Slice(Box::new(element))
     }
 
     /// Creates a function type.
     #[must_use]
-    pub fn function(parameters: Vec<TypeExpr>, return_type: TypeExpr) -> Self {
+    pub fn function(parameters: Vec<Self>, return_type: Self) -> Self {
         Self::Function {
             parameters,
             return_type: Box::new(return_type),
@@ -1222,7 +1229,7 @@ impl TypeExpr {
 
     /// Creates a reference type.
     #[must_use]
-    pub fn reference(mutable: bool, lifetime: Option<LifetimeName>, inner: TypeExpr) -> Self {
+    pub fn reference(mutable: bool, lifetime: Option<LifetimeName>, inner: Self) -> Self {
         Self::Reference {
             mutable,
             lifetime,
@@ -1232,7 +1239,7 @@ impl TypeExpr {
 
     /// Creates a pointer type.
     #[must_use]
-    pub fn pointer(mutable: bool, inner: TypeExpr) -> Self {
+    pub fn pointer(mutable: bool, inner: Self) -> Self {
         Self::Pointer {
             mutable,
             inner: Box::new(inner),
@@ -1241,13 +1248,13 @@ impl TypeExpr {
 
     /// Creates an optional type.
     #[must_use]
-    pub fn optional(inner: TypeExpr) -> Self {
+    pub fn optional(inner: Self) -> Self {
         Self::Optional(Box::new(inner))
     }
 
     /// Creates a result type.
     #[must_use]
-    pub fn result(ok: TypeExpr, error: TypeExpr) -> Self {
+    pub fn result(ok: Self, error: Self) -> Self {
         Self::Result {
             ok: Box::new(ok),
             error: Box::new(error),
@@ -1259,31 +1266,31 @@ impl TypeExpr {
     /// This is a source-level abstraction. It does not identify physical
     /// qubits or a quantum technology.
     #[must_use]
-    pub fn quantum(inner: TypeExpr) -> Self {
+    pub fn quantum(inner: Self) -> Self {
         Self::Quantum(Box::new(inner))
     }
 
     /// Creates a linear type.
     #[must_use]
-    pub fn linear(inner: TypeExpr) -> Self {
+    pub fn linear(inner: Self) -> Self {
         Self::Linear(Box::new(inner))
     }
 
     /// Creates an affine type.
     #[must_use]
-    pub fn affine(inner: TypeExpr) -> Self {
+    pub fn affine(inner: Self) -> Self {
         Self::Affine(Box::new(inner))
     }
 
     /// Creates a temporal type.
     #[must_use]
-    pub fn temporal(inner: TypeExpr) -> Self {
+    pub fn temporal(inner: Self) -> Self {
         Self::Temporal(Box::new(inner))
     }
 
     /// Creates a higher-kinded type application.
     #[must_use]
-    pub fn hkt(constructor: TypePath, argument: TypeExpr) -> Self {
+    pub fn hkt(constructor: TypePath, argument: Self) -> Self {
         Self::Hkt {
             constructor,
             argument: Box::new(argument),
@@ -1292,34 +1299,42 @@ impl TypeExpr {
 
     /// Creates an extension type.
     #[must_use]
-    pub fn extension(extension: TypeExtension) -> Self {
+    pub const fn extension(extension: TypeExtension) -> Self {
         Self::Extension(extension)
     }
 
-    /// Returns the number of immediate child type expressions.
-    #[must_use]
-    pub fn child_count(&self) -> usize {
+    /// Calls `visitor` on each immediate child type expression, in source
+    /// order. It does not recurse.
+    pub fn visit_children<F>(&self, mut visitor: F)
+    where
+        F: FnMut(&Self),
+    {
         match self {
             Self::Identifier(_)
             | Self::Never
             | Self::Unit
             | Self::SelfType
             | Self::Infer
-            | Self::GenericParameter(_) => 0,
+            | Self::GenericParameter(_) => {}
 
-            Self::Generic { arguments, .. }
-            | Self::Tuple(arguments)
-            | Self::Union(arguments)
-            | Self::Intersection(arguments)
-            | Self::TypeApplication { arguments, .. } => {
-                arguments.len()
-                    + match self {
-                        Self::Generic { .. } | Self::TypeApplication { .. } => 1,
-                        _ => 0,
-                    }
+            Self::Generic { base, arguments } => {
+                visitor(base);
+                arguments.iter().for_each(visitor);
             }
 
-            Self::Array { .. } => 1,
+            Self::TypeApplication {
+                constructor,
+                arguments,
+            } => {
+                visitor(constructor);
+                arguments.iter().for_each(visitor);
+            }
+
+            Self::Tuple(types) | Self::Union(types) | Self::Intersection(types) => {
+                types.iter().for_each(visitor);
+            }
+
+            Self::Array { element, .. } => visitor(element),
 
             Self::Slice(inner)
             | Self::Optional(inner)
@@ -1329,30 +1344,59 @@ impl TypeExpr {
             | Self::Temporal(inner)
             | Self::Hkt {
                 argument: inner, ..
-            } => 1,
+            }
+            | Self::Reference { inner, .. }
+            | Self::Pointer { inner, .. }
+            | Self::Associated { base: inner, .. } => visitor(inner),
 
             Self::Function {
                 parameters,
-                return_type: _,
-            } => parameters.len() + 1,
+                return_type,
+            } => {
+                parameters.iter().for_each(&mut visitor);
+                visitor(return_type);
+            }
 
-            Self::Reference { .. } | Self::Pointer { .. } => 1,
+            Self::Result { ok, error } => {
+                visitor(ok);
+                visitor(error);
+            }
 
-            Self::Result { .. } | Self::Identity { .. } | Self::Associated { .. } => 2,
+            Self::Identity { left, right } => {
+                visitor(left);
+                visitor(right);
+            }
 
             Self::Pi {
-                parameter_type: _,
-                body: _,
+                parameter_type,
+                body,
                 ..
             }
             | Self::Sigma {
-                parameter_type: _,
-                body: _,
+                parameter_type,
+                body,
                 ..
-            } => 2,
+            } => {
+                visitor(parameter_type);
+                visitor(body);
+            }
 
-            Self::Extension(extension) => extension.arguments.len(),
+            Self::Extension(extension) => extension.arguments.iter().for_each(visitor),
         }
+    }
+
+    /// Returns the number of immediate child type expressions.
+    #[must_use]
+    pub fn child_count(&self) -> usize {
+        let mut count = 0;
+        self.visit_children(|_| count += 1);
+        count
+    }
+
+    /// Returns whether [`TypeExpr::validate`] accepts the expression.
+    #[must_use]
+    pub fn is_structurally_valid(&self) -> bool {
+        self.validate().is_ok()
     }
 
     /// Returns whether the expression has no nested type expressions.
@@ -1363,7 +1407,7 @@ impl TypeExpr {
 
     /// Returns whether this type is syntactically generic/parameterized.
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         matches!(
             self,
             Self::Generic { .. }
@@ -1376,27 +1420,27 @@ impl TypeExpr {
 
     /// Returns whether this type is a source-level quantum abstraction.
     #[must_use]
-    pub fn is_quantum(&self) -> bool {
+    pub const fn is_quantum(&self) -> bool {
         matches!(self, Self::Quantum(_))
     }
 
     /// Returns whether this type carries source-level linear-resource
     /// semantics.
     #[must_use]
-    pub fn is_linear(&self) -> bool {
+    pub const fn is_linear(&self) -> bool {
         matches!(self, Self::Linear(_))
     }
 
     /// Returns whether this type carries source-level affine-resource
     /// semantics.
     #[must_use]
-    pub fn is_affine(&self) -> bool {
+    pub const fn is_affine(&self) -> bool {
         matches!(self, Self::Affine(_))
     }
 
     /// Returns whether this type is source-level temporal/resource-aware.
     #[must_use]
-    pub fn is_temporal(&self) -> bool {
+    pub const fn is_temporal(&self) -> bool {
         matches!(self, Self::Temporal(_))
     }
 
@@ -1407,7 +1451,7 @@ impl TypeExpr {
             Self::Infer => true,
 
             Self::Generic { base, arguments } => {
-                base.requires_inference() || arguments.iter().any(TypeExpr::requires_inference)
+                base.requires_inference() || arguments.iter().any(Self::requires_inference)
             }
 
             Self::Tuple(types)
@@ -1416,8 +1460,8 @@ impl TypeExpr {
             | Self::TypeApplication {
                 arguments: types, ..
             } => {
-                types.iter().any(TypeExpr::requires_inference)
-                    || matches!(self, Self::TypeApplication { constructor: _, .. })
+                types.iter().any(Self::requires_inference)
+                    || matches!(self, Self::TypeApplication { .. })
             }
 
             Self::Array { element, .. } => element.requires_inference(),
@@ -1436,8 +1480,7 @@ impl TypeExpr {
                 parameters,
                 return_type,
             } => {
-                parameters.iter().any(TypeExpr::requires_inference)
-                    || return_type.requires_inference()
+                parameters.iter().any(Self::requires_inference) || return_type.requires_inference()
             }
 
             Self::Reference { inner, .. } | Self::Pointer { inner, .. } => {
@@ -1463,9 +1506,7 @@ impl TypeExpr {
                 ..
             } => parameter_type.requires_inference() || body.requires_inference(),
 
-            Self::Extension(extension) => {
-                extension.arguments.iter().any(TypeExpr::requires_inference)
-            }
+            Self::Extension(extension) => extension.arguments.iter().any(Self::requires_inference),
 
             Self::Identifier(_)
             | Self::Never
@@ -1477,7 +1518,7 @@ impl TypeExpr {
 
     /// Returns the top-level named path, if the type is directly named.
     #[must_use]
-    pub fn path(&self) -> Option<&TypePath> {
+    pub const fn path(&self) -> Option<&TypePath> {
         match self {
             Self::Identifier(path) => Some(path),
             _ => None,
@@ -1485,12 +1526,19 @@ impl TypeExpr {
     }
 
     /// Returns the top-level type name, if it is a single named identifier.
+    ///
+    /// Named `identifier_name` because `TypeExpr::name` builds a type from a
+    /// name.
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
+    pub fn identifier_name(&self) -> Option<&str> {
         self.path().and_then(TypePath::last).map(TypeName::as_str)
     }
 
     /// Performs local structural validation using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -1500,6 +1548,14 @@ impl TypeExpr {
     /// The validation is iterative rather than recursively calling itself.
     /// This prevents arbitrarily deep source input from exhausting the Rust
     /// call stack during validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one arm per type form, walked with an explicit stack"
+    )]
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         let mut stack = vec![self];
 
@@ -1539,7 +1595,8 @@ impl TypeExpr {
                 | Self::Quantum(inner)
                 | Self::Linear(inner)
                 | Self::Affine(inner)
-                | Self::Temporal(inner) => {
+                | Self::Temporal(inner)
+                | Self::Pointer { inner, .. } => {
                     stack.push(inner);
                 }
 
@@ -1563,10 +1620,6 @@ impl TypeExpr {
                         validate_name(lifetime.as_str(), policy)?;
                     }
 
-                    stack.push(inner);
-                }
-
-                Self::Pointer { inner, .. } => {
                     stack.push(inner);
                 }
 
@@ -1645,6 +1698,7 @@ impl TypeExpr {
     /// This is a deterministic structural formatter, not a semantic pretty
     /// printer. It does not resolve aliases or canonicalize equivalent types.
     #[must_use]
+    #[allow(clippy::too_many_lines, reason = "one arm per type form")]
     pub fn to_source_string(&self) -> String {
         match self {
             Self::Identifier(path) => path.to_source_string(),
@@ -1661,16 +1715,16 @@ impl TypeExpr {
                 }
             }
 
-            Self::Array { element, length } => match length {
-                Some(length) => {
+            Self::Array { element, length } => length.as_ref().map_or_else(
+                || format!("[{}]", element.to_source_string()),
+                |length| {
                     format!(
                         "[{}; {}]",
                         element.to_source_string(),
                         length.to_source_string()
                     )
-                }
-                None => format!("[{}]", element.to_source_string()),
-            },
+                },
+            ),
 
             Self::Slice(inner) => {
                 format!("[{}]", inner.to_source_string())
@@ -1707,11 +1761,13 @@ impl TypeExpr {
                 result
             }
 
+            // The grammar accepts `*T` for a pointer with no qualifier, which
+            // is also how `PointerType` writes a shared pointer.
             Self::Pointer { mutable, inner } => {
                 if *mutable {
                     format!("*mut {}", inner.to_source_string())
                 } else {
-                    format!("*const {}", inner.to_source_string())
+                    format!("*{}", inner.to_source_string())
                 }
             }
 
@@ -1832,7 +1888,7 @@ impl TypeExpr {
     /// This identifier is source-AST schema metadata and must not be confused
     /// with a backend instruction identifier.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         match self {
             Self::Identifier(_) => "identifier",
             Self::Generic { .. } => "generic",
@@ -1869,6 +1925,14 @@ impl TypeExpr {
 // =============================================================================
 // Type-level value helpers
 // =============================================================================
+
+/// Writes the type in Zamani source syntax; see
+/// [`TypeExpr::to_source_string`].
+impl fmt::Display for TypeExpr {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.to_source_string())
+    }
+}
 
 impl TypeValueExpr {
     /// Returns the deterministic source representation.
@@ -1908,7 +1972,10 @@ impl TypeValueExpr {
 // Internal validation helpers
 // =============================================================================
 
-fn validate_collection(actual: usize, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
+const fn validate_collection(
+    actual: usize,
+    policy: &TypeValidationPolicy,
+) -> Result<(), TypeExprError> {
     if let Some(maximum) = policy.max_collection_items {
         if actual > maximum {
             return Err(TypeExprError::CollectionTooLarge { actual, maximum });
@@ -1918,7 +1985,7 @@ fn validate_collection(actual: usize, policy: &TypeValidationPolicy) -> Result<(
     Ok(())
 }
 
-fn validate_name(name: &str, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
+const fn validate_name(name: &str, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
     if name.is_empty() {
         return Err(TypeExprError::EmptyName);
     }
@@ -2081,7 +2148,7 @@ mod tests {
     fn named_type_round_trips() {
         let ty = TypeExpr::name("Int");
 
-        assert_eq!(ty.name(), Some("Int"));
+        assert_eq!(ty.identifier_name(), Some("Int"));
         assert_eq!(ty.to_source_string(), "Int");
         assert_eq!(ty.variant_name(), "identifier");
         assert!(ty.validate().is_ok());

@@ -510,7 +510,7 @@ impl WherePredicate {
     /// Structural validation must be performed before accepting the completed
     /// AST.
     #[must_use]
-    pub fn new(subject: TypeExpr) -> Self {
+    pub const fn new(subject: TypeExpr) -> Self {
         Self {
             subject,
             bounds: Vec::new(),
@@ -519,25 +519,25 @@ impl WherePredicate {
 
     /// Creates a predicate with ordered bounds.
     #[must_use]
-    pub fn with_bounds(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
+    pub const fn with_bounds(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
         Self { subject, bounds }
     }
 
     /// Creates a predicate from canonical parts.
     #[must_use]
-    pub fn from_parts(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
+    pub const fn from_parts(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
         Self { subject, bounds }
     }
 
     /// Creates a predicate whose subject is a generic parameter name.
     #[must_use]
-    pub fn for_parameter(name: TypeParameterName) -> Self {
+    pub const fn for_parameter(name: TypeParameterName) -> Self {
         Self::new(TypeExpr::GenericParameter(name))
     }
 
     /// Returns the constrained source-level type expression.
     #[must_use]
-    pub fn subject(&self) -> &TypeExpr {
+    pub const fn subject(&self) -> &TypeExpr {
         &self.subject
     }
 
@@ -561,19 +561,19 @@ impl WherePredicate {
 
     /// Returns the number of bounds.
     #[must_use]
-    pub fn bound_count(&self) -> usize {
+    pub const fn bound_count(&self) -> usize {
         self.bounds.len()
     }
 
     /// Returns whether this predicate has no explicit bounds.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.bounds.is_empty()
     }
 
     /// Returns whether this predicate has at least one bound.
     #[must_use]
-    pub fn is_bounded(&self) -> bool {
+    pub const fn is_bounded(&self) -> bool {
         !self.bounds.is_empty()
     }
 
@@ -603,14 +603,14 @@ impl WherePredicate {
 
     /// Returns whether the subject is a generic parameter reference.
     #[must_use]
-    pub fn subject_is_generic_parameter(&self) -> bool {
+    pub const fn subject_is_generic_parameter(&self) -> bool {
         matches!(self.subject, TypeExpr::GenericParameter(_))
     }
 
     /// Returns the generic parameter name when the subject is a generic
     /// parameter reference.
     #[must_use]
-    pub fn parameter_name(&self) -> Option<&TypeParameterName> {
+    pub const fn parameter_name(&self) -> Option<&TypeParameterName> {
         match &self.subject {
             TypeExpr::GenericParameter(name) => Some(name),
             _ => None,
@@ -634,6 +634,10 @@ impl WherePredicate {
     }
 
     /// Structurally validates the predicate using the canonical default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -642,6 +646,10 @@ impl WherePredicate {
     ///
     /// Policy limits are compiler safety/resource controls and do not impose
     /// language-level machine or quantum-resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.subject.validate_with_policy(policy)?;
 
@@ -717,7 +725,7 @@ impl WhereClause {
 
     /// Creates a clause from ordered predicates.
     #[must_use]
-    pub fn from_predicates(predicates: Vec<WherePredicate>) -> Self {
+    pub const fn from_predicates(predicates: Vec<WherePredicate>) -> Self {
         Self { predicates }
     }
 
@@ -741,13 +749,13 @@ impl WhereClause {
 
     /// Returns the number of predicates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.predicates.len()
     }
 
     /// Returns whether the clause contains no predicates.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.predicates.is_empty()
     }
 
@@ -790,6 +798,10 @@ impl WhereClause {
     /// Validates the complete clause using the canonical default type policy.
     ///
     /// Validation is structural only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -797,6 +809,10 @@ impl WhereClause {
     /// Validates the complete clause using an explicit compiler policy.
     ///
     /// No semantic constraint resolution is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded.
     pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         if let Some(maximum) = policy.max_collection_items {
             if self.predicates.len() > maximum {
