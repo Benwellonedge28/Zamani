@@ -20,7 +20,7 @@ env:
 
 jobs:
   generate:
-    name: "Generate parser (ANTLR ${{ env.ANTLR_VERSION }})"
+    name: "Generate parser (ANTLR 4.13.2)"
     runs-on: ubuntu-latest
     steps:
       # The repository holds three files whose names contain line breaks
