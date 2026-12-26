@@ -354,13 +354,19 @@ targetSelectionEntry
 * They do not declare hardware.
   */
 
+/*
+ * Set operators are written as direct left-recursive alternatives so ANTLR
+ * can build a precedence parser: intersection binds tighter than difference,
+ * which binds tighter than union. targetSelectionUnion, -Intersection and
+ * -Difference remain as named forms for documentation and reuse.
+ */
 targetSelectionExpression
-: targetSelectionAtom
-| targetSelectionGroup
-| targetSelectionUnion
-| targetSelectionIntersection
-| targetSelectionDifference
-;
+    : targetSelectionExpression TARGET_AND targetSelectionExpression
+    | targetSelectionExpression TARGET_MINUS targetSelectionExpression
+    | targetSelectionExpression TARGET_OR targetSelectionExpression
+    | targetSelectionAtom
+    | targetSelectionGroup
+    ;
 
 targetSelectionAtom
 : identifier
@@ -373,16 +379,19 @@ targetSelectionGroup
 ;
 
 targetSelectionUnion
-: targetSelectionExpression TARGET_OR targetSelectionExpression
-;
+    : targetSelectionAtom TARGET_OR targetSelectionExpression
+    | targetSelectionGroup TARGET_OR targetSelectionExpression
+    ;
 
 targetSelectionIntersection
-: targetSelectionExpression TARGET_AND targetSelectionExpression
-;
+    : targetSelectionAtom TARGET_AND targetSelectionExpression
+    | targetSelectionGroup TARGET_AND targetSelectionExpression
+    ;
 
 targetSelectionDifference
-: targetSelectionExpression TARGET_MINUS targetSelectionExpression
-;
+    : targetSelectionAtom TARGET_MINUS targetSelectionExpression
+    | targetSelectionGroup TARGET_MINUS targetSelectionExpression
+    ;
 
 /*
 

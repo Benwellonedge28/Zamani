@@ -242,6 +242,12 @@
  * representations for statement and expression contexts.
  */
 
+parser grammar ZamaniCoreBlocks;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 block
     : blockExpression
     ;
@@ -1655,8 +1661,3 @@ blockElement
  * ============================================================================
  */
 
-parser grammar ZamaniCoreBlocks;
-
-options {
-    tokenVocab = ZamaniLexer;
-}

@@ -552,7 +552,7 @@
  * ============================================================================
  */
 
-parser grammar QuantumClassicalControl;
+parser grammar HybridQuantumClassicalControl;
 
 options {
     tokenVocab = ZamaniLexer;

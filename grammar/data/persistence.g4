@@ -439,7 +439,7 @@ persistenceSchemaClause
 
 persistenceSchemaReference
     : qualifiedName
-    | typeExpr
+    | typeExpression
     | expression
     ;
 
@@ -502,7 +502,7 @@ persistenceMigrationClause
 
 persistenceMigrationTarget
     : qualifiedName
-    | typeExpr
+    | typeExpression
     | expression
     ;
 

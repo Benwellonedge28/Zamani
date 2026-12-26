@@ -494,8 +494,9 @@ import
     DialectNamespaces,
     DialectVersioning,
     DialectCompatibility,
-    VendorDialects,
-    ExperimentalDialects;
+    DialectVendor,
+    ExperimentalDialects
+;
 
 
 /*

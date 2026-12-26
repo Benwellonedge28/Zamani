@@ -343,7 +343,7 @@ import Expressions,
  * participates in the complete Zamani program.
  */
 pythonInterop
-    : pythonInteropItem*
+    : pythonInteropItem+
     ;
 
 

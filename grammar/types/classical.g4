@@ -379,7 +379,7 @@ options {
  */
 classicalType
     : classicalTypePrimary
-      classicalTypePostfix*
+      /* classicalTypePostfix is reserved and currently empty */
     ;
 
 

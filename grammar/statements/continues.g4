@@ -923,6 +923,12 @@
  * Contextual legality is intentionally deferred to semantic/control-flow
  * analysis.
  */
+parser grammar ContinueStatements;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 continueStatement
     : K_CONTINUE SEMICOLON
     ;

@@ -1219,6 +1219,14 @@
  * There is no second policy syntax here.
  */
 
+parser grammar PolicySecurity;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import PolicyExpressions;
+
 securityPolicyConstruct
     : policyExpression
     ;
@@ -1787,13 +1795,7 @@ securityPolicyReference
  * ============================================================================
  */
 
-parser grammar PolicySecurity;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import PolicyExpressions;
 
 
 /*

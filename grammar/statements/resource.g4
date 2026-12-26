@@ -1331,9 +1331,7 @@ import Resources;
 * ============================================================================
   */
 
-resourceStatement
-: resourceStatementItem
-;
+/* resourceStatement is owned by resources/resources.g4 (grammar Resources); the adapter here made it left-recursive. resourceStatementItem below still adapts resourceItem. */
 
 /*
 

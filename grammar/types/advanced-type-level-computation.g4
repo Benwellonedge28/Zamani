@@ -370,6 +370,17 @@
 * Its purpose is to give the canonical type-system orchestrator a stable
 * named boundary for advanced type-level facilities.
   */
+parser grammar AdvancedTypeLevelComputation;
+
+options {
+tokenVocab = ZamaniLexer;
+}
+
+import
+    HigherKindedTypes,
+    TypeFamilies
+;
+
   advancedTypeLevelComputation
   : advancedTypeLevelDeclaration
   | advancedTypeLevelExpression
@@ -1658,11 +1669,7 @@
 * ============================================================================
   */
 
-parser grammar AdvancedTypeLevelComputation;
 
-options {
-tokenVocab = ZamaniLexer;
-}
 
 /* ============================================================================
 

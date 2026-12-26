@@ -551,7 +551,7 @@ dataQueryParameters
 
 dataQueryReturnType
     : '->'
-      typeExpr
+      typeExpression
     ;
 
 dataQueryAttributes

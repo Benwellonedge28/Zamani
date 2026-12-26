@@ -410,7 +410,7 @@
  * ============================================================================
  */
 
-parser grammar Quantum;
+parser grammar TypesQuantum;
 
 options {
     tokenVocab = ZamaniTokens;

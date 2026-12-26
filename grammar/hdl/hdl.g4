@@ -828,7 +828,7 @@ options {
  */
 
 import
-    Arrays,
+    HdlArrays,
     HdlAssertions,
     HdlClocking,
     Clocks,
@@ -1009,7 +1009,7 @@ hdlAttribute
     ;
 
 hdlAttributeList
-    : attribute*
+    : attribute+
     ;
 
 /*

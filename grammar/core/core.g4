@@ -550,9 +550,7 @@ coreHint
  *
  * Modifiers remains the actual owner.
  */
-coreModifier
-    : modifier
-    ;
+/* coreModifier is owned by modifiers.g4 (grammar Modifiers); a re-export here made it left-recursive. */
 
 
 /*

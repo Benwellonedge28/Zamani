@@ -349,6 +349,12 @@
  * This rule does not introduce a second annotation language.
  */
 
+parser grammar expansion;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 macroExpansionAnnotation
     : annotation
     ;
@@ -773,11 +779,7 @@ macroExpansionDiagnosticMetadata
  *
  * ============================================================================
  */
-parser grammar expansion;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
 
 
 /*

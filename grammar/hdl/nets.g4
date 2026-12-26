@@ -470,7 +470,7 @@ hdlNetName
  */
 hdlNetType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 

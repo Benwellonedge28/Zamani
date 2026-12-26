@@ -751,6 +751,12 @@
  * ============================================================================
  */
 
+parser grammar HdlCoDesign;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 hdlCoDesignDeclaration
     : attribute*
       CO_DESIGN

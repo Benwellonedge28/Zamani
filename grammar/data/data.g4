@@ -761,7 +761,7 @@ dataRecordField
     : visibilityModifier?
       IDENTIFIER
       COLON
-      typeExpr
+      typeExpression
       dataRecordFieldModifier*
       dataRecordDefault?
       SEMICOLON
@@ -811,7 +811,7 @@ dataSequenceDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSequenceOption*
       dataInitializer?
       SEMICOLON
@@ -860,7 +860,7 @@ dataSourceDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSourceEndpoint?
       dataSourceOption*
       SEMICOLON
@@ -892,7 +892,7 @@ dataSinkDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSinkEndpoint?
       dataSinkOption*
       SEMICOLON
@@ -1374,7 +1374,7 @@ dataContractInvariant
     ;
 
 dataContractProperty
-    : IDENTIFIER COLON typeExpr SEMICOLON
+    : IDENTIFIER COLON typeExpression SEMICOLON
     ;
 
 

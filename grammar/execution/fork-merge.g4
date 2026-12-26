@@ -93,7 +93,11 @@ options {
  * CoreModifiers:
  *   common language modifiers.
  */
-import CoreAttributes, CoreModifiers, CoreIdentifiers;
+import
+    Attributes,
+    Modifiers,
+    CoreIdentifiers
+;
 
 
 /*

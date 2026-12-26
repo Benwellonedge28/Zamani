@@ -365,7 +365,7 @@
  * ============================================================================
  */
 
-parser grammar Security;
+parser grammar EffectsSecurity;
 
 options {
     tokenVocab = ZamaniLexer;

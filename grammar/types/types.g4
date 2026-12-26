@@ -512,7 +512,7 @@ import
     TypeClasses,
     ExistentialTypes,
     ClassicalTypes,
-    Quantum,
+    TypesQuantum,
     ZamaniHardwareTypesParser,
     Resource,
     CapabilityTypes,
@@ -520,7 +520,9 @@ import
     Effectful,
     TypeBounds,
     TypeConstraints,
-    AdvancedTypeLevelComputation;
+    AdvancedTypeLevelComputation,
+    OptionalType
+;
 
 
 /*
@@ -540,7 +542,19 @@ import
  * grammars to know how the complete type-expression graph is assembled.
  */
 
+/*
+ * A type expression is one or more type operands separated by `|`.
+ * Whether `A | B` denotes a sum or a union type is decided by semantic
+ * analysis (see sum.g4 and union.g4); in the parse tree both are a
+ * typeExpression with several operands. Keeping the operator here, rather
+ * than as sumType/unionType alternatives of typeCore, avoids left recursion.
+ */
 typeExpression
+    : typeOperand
+      (PIPE typeOperand)*
+    ;
+
+typeOperand
     : typePrefix*
       typeCore
       typePostfix*
@@ -651,8 +665,6 @@ typeCore
     | optionType
     | resultType
     | recordType
-    | sumType
-    | unionType
     | dependentType
     | associatedType
     | typeClassProjection
@@ -665,7 +677,10 @@ typeCore
     | temporalType
     | effectfulType
     | parenthesizedType
-    | advancedTypeLevelComputation
+    /* sumType and unionType: see typeExpression. advancedTypeLevelComputation
+       is reached through the type-level metaprogramming grammars; as a
+       typeCore alternative it was left-recursive (its type result is itself
+       a typeExpression). */
     ;
 
 

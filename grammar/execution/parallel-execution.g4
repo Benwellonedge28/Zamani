@@ -537,6 +537,12 @@
  * ============================================================================
  */
 
+parser grammar ParallelExecution;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 parallelExecutionConstruct
     : parallelExecutionRegion
     | parallelExecutionExpression

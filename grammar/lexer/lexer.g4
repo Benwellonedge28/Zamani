@@ -755,6 +755,6 @@
  * ============================================================================
  */
 
-lexer grammar lexer;
+lexer grammar ZamaniLexerCore;
 
 import ZamaniTokens;

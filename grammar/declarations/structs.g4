@@ -304,9 +304,7 @@ options {
     tokenVocab = ZamaniLexer;
 }
 
-import
-    ZamaniDeclarationSupport,
-    ZamaniTypeSyntax;
+
 
 
 /*

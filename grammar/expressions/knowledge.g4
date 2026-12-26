@@ -550,6 +550,12 @@
  * ============================================================================
  */
 
+parser grammar KnowledgeExpressions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 knowledgeExpression
     : knowledgeAssertionExpression
     | knowledgeRetractionExpression
@@ -2556,11 +2562,7 @@ knowledgeUnderOption
  * ============================================================================
  */
 
-parser grammar KnowledgeExpressions;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
 
 
 /*

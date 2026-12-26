@@ -455,7 +455,7 @@ systemOperationAsync
 
 systemReturnClause
     : '->'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -590,7 +590,7 @@ systemHandleDeclaration
 
 systemHandleType
     : ':'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -645,7 +645,7 @@ systemResourceDeclaration
 
 systemResourceType
     : ':'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -825,7 +825,7 @@ systemConstantDeclaration
       'const'
       identifier
       ':'
-      typeExpr
+      typeExpression
       '='
       expression
       ';'
@@ -864,7 +864,7 @@ systemTypeBody
       'opaque'
       ';'
     | ':'
-      typeExpr
+      typeExpression
       ';'
     ;
 
@@ -918,7 +918,7 @@ systemPropertyDeclaration
       'property'
       identifier
       ':'
-      typeExpr
+      typeExpression
       systemPropertyDefault?
       systemPropertyAttributes?
       ';'

@@ -436,8 +436,15 @@ associatedType
  * ============================================================================
  */
 
+/*
+ * The base of an associated-type projection (`Base::Member`) is a named or
+ * generic type, or a parenthesized type. Allowing any type expression here
+ * made typeExpression left-recursive through typeCore.
+ */
 associatedTypeBase
-    : typeExpression
+    : genericType
+    | namedType
+    | parenthesizedType
     ;
 
 

@@ -354,6 +354,12 @@
  *     - an ASIC placement;
  *     - a vendor primitive.
  */
+parser grammar Combinational;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 hdlCombinationalDeclaration
     : COMBINATIONAL
       identifier?

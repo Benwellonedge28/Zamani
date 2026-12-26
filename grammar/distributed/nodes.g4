@@ -814,7 +814,7 @@ import Names, Expressions;
 * An arbitrary number of node members is permitted.
 * 
 * No grammar-level member count is imposed.
-  /
+  */
   nodeBody
   : LBRACE
   nodeMember
@@ -956,7 +956,7 @@ import Names, Expressions;
 * ============================================================================
 * 
 * Nested logical structure is recursive and therefore has no fixed depth.
-  /
+  */
   nodeNestedBody
   : LBRACE
   nodeMember
@@ -1115,7 +1115,7 @@ SEMICOLON
 * ============================================================================
 * 19. NODE GROUP BODY
 * ============================================================================
-  /
+  */
   nodeGroupBody
   : LBRACE
   nodeGroupMember
@@ -1168,7 +1168,7 @@ SEMICOLON
 * ============================================================================
 * 23. NODE GROUP BLOCK
 * ============================================================================
-  /
+  */
   nodeGroupBlock
   : identifier
   identifier
@@ -1647,10 +1647,10 @@ nodeSelector
 * ============================================================================
 * 
 * No finite list cardinality is imposed.
-  /
+  */
   nodeReferenceList
   : nodeReference
-  (COMMA nodeReference)
+  (COMMA nodeReference)*
   ;
 
 /*
@@ -1668,10 +1668,10 @@ nodeSelector
 * ============================================================================
 * 54. NODE ROLE LIST
 * ============================================================================
-  /
+  */
   nodeRoleList
   : qualifiedName
-  (COMMA qualifiedName)
+  (COMMA qualifiedName)*
   ;
 
 /*
@@ -1689,10 +1689,10 @@ nodeSelector
 * ============================================================================
 * 56. NODE CAPABILITY LIST
 * ============================================================================
-  /
+  */
   nodeCapabilityList
   : qualifiedName
-  (COMMA qualifiedName)
+  (COMMA qualifiedName)*
   ;
 
 /*
@@ -1710,10 +1710,10 @@ nodeSelector
 * ============================================================================
 * 58. NODE REQUIREMENT LIST
 * ============================================================================
-  /
+  */
   nodeRequirementList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -1731,10 +1731,10 @@ nodeSelector
 * ============================================================================
 * 60. NODE RELATIONSHIP LIST
 * ============================================================================
-  /
+  */
   nodeRelationshipList
   : nodeReference
-  (COMMA nodeReference)
+  (COMMA nodeReference)*
   ;
 
 /*
@@ -1742,10 +1742,10 @@ nodeSelector
 * ============================================================================
 * 61. NODE DEPENDENCY LIST
 * ============================================================================
-  /
+  */
   nodeDependencyList
   : nodeReference
-  (COMMA nodeReference)
+  (COMMA nodeReference)*
   ;
 
 /*
@@ -1753,10 +1753,10 @@ nodeSelector
 * ============================================================================
 * 62. NODE GROUP LIST
 * ============================================================================
-  /
+  */
   nodeGroupList
   : nodeReference
-  (COMMA nodeReference)
+  (COMMA nodeReference)*
   ;
 
 /*
@@ -1791,11 +1791,11 @@ nodeSelector
 * ============================================================================
 * 65. NODE MAP
 * ============================================================================
-  /
+  */
   nodeMap
   : LBRACE
   nodeMapEntry
-  (COMMA nodeMapEntry)
+  (COMMA nodeMapEntry)*
   COMMA?
   RBRACE
   ;
@@ -1864,10 +1864,10 @@ nodeSelector
 * ============================================================================
 * 71. NODE NAME LIST
 * ============================================================================
-  /
+  */
   nodeNameList
   : nodeName
-  (COMMA nodeName)
+  (COMMA nodeName)*
   ;
 
 /*
@@ -1936,7 +1936,7 @@ nodeSelector
 * Graph size and edge count are unbounded by this grammar.
 * 
 * Graph semantics are downstream.
-  /
+  */
   nodeGraph
   : identifier
   LBRACE
@@ -1960,7 +1960,7 @@ nodeSelector
 * ============================================================================
 * 78. NODE GRAPH BODY
 * ============================================================================
-  /
+  */
   nodeGraphBody
   : LBRACE
   nodeGraphMember
@@ -1972,7 +1972,7 @@ nodeSelector
 * ============================================================================
 * 79. NODE DECLARATION SEQUENCE
 * ============================================================================
-  /
+  */
   nodeDeclarationSequence
   : nodeDeclaration
   ;
@@ -1982,7 +1982,7 @@ nodeSelector
 * ============================================================================
 * 80. NODE GROUP SEQUENCE
 * ============================================================================
-  /
+  */
   nodeGroupSequence
   : nodeGroupDeclaration
   ;
@@ -1992,7 +1992,7 @@ nodeSelector
 * ============================================================================
 * 81. NODE REFERENCE SEQUENCE
 * ============================================================================
-  /
+  */
   nodeReferenceSequence
   : nodeReference
   ;
@@ -2002,7 +2002,7 @@ nodeSelector
 * ============================================================================
 * 82. NODE ATTRIBUTE SEQUENCE
 * ============================================================================
-  /
+  */
   nodeAttributeSequence
   : nodeAttribute
   ;
@@ -2012,7 +2012,7 @@ nodeSelector
 * ============================================================================
 * 83. NODE MEMBER SEQUENCE
 * ============================================================================
-  /
+  */
   nodeMemberSequence
   : nodeMember
   ;
@@ -2022,7 +2022,7 @@ nodeSelector
 * ============================================================================
 * 84. NODE GROUP MEMBER SEQUENCE
 * ============================================================================
-  /
+  */
   nodeGroupMemberSequence
   : nodeGroupMember
   ;
@@ -2032,7 +2032,7 @@ nodeSelector
 * ============================================================================
 * 85. NODE GRAPH MEMBER SEQUENCE
 * ============================================================================
-  /
+  */
   nodeGraphMemberSequence
   : nodeGraphMember
   ;
@@ -2058,7 +2058,7 @@ nodeSelector
 * ============================================================================
 * 87. NODE EXTENSION BLOCK
 * ============================================================================
-  /
+  */
   nodeExtensionBlock
   : identifier
   identifier
@@ -2177,10 +2177,10 @@ nodeSelector
 * ============================================================================
 * 97. NODE SELECTOR LIST
 * ============================================================================
-  /
+  */
   nodeSelectorList
   : nodeSelector
-  (COMMA nodeSelector)
+  (COMMA nodeSelector)*
   ;
 
 /*
@@ -2188,10 +2188,10 @@ nodeSelector
 * ============================================================================
 * 98. NODE REQUIREMENT LIST EXPRESSION
 * ============================================================================
-  /
+  */
   nodeRequirementExpressionList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2199,10 +2199,10 @@ nodeSelector
 * ============================================================================
 * 99. NODE CAPABILITY LIST EXPRESSION
 * ============================================================================
-  /
+  */
   nodeCapabilityExpressionList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2210,10 +2210,10 @@ nodeSelector
 * ============================================================================
 * 100. NODE PREFERENCE LIST EXPRESSION
 * ============================================================================
-  /
+  */
   nodePreferenceExpressionList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2221,10 +2221,10 @@ nodeSelector
 * ============================================================================
 * 101. NODE CONSTRAINT LIST EXPRESSION
 * ============================================================================
-  /
+  */
   nodeConstraintExpressionList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2293,10 +2293,10 @@ SEMICOLON
 * ============================================================================
 * 106. NODE PARTICIPANT LIST
 * ============================================================================
-  /
+  */
   nodeParticipantList
   : nodeParticipant
-  (COMMA nodeParticipant)
+  (COMMA nodeParticipant)*
   ;
 
 /*
@@ -2314,10 +2314,10 @@ SEMICOLON
 * ============================================================================
 * 108. NODE GROUP REFERENCE LIST
 * ============================================================================
-  /
+  */
   nodeGroupReferenceList
   : nodeGroupReference
-  (COMMA nodeGroupReference)
+  (COMMA nodeGroupReference)*
   ;
 
 /*
@@ -2397,10 +2397,10 @@ SEMICOLON
 * ============================================================================
 * 116. NODE METADATA ENTRY LIST
 * ============================================================================
-  /
+  */
   nodeMetadataEntryList
   : nodeMetadataEntry
-  (COMMA nodeMetadataEntry)
+  (COMMA nodeMetadataEntry)*
   ;
 
 /*
@@ -2408,10 +2408,10 @@ SEMICOLON
 * ============================================================================
 * 117. NODE MAP ENTRY LIST
 * ============================================================================
-  /
+  */
   nodeMapEntryList
   : nodeMapEntry
-  (COMMA nodeMapEntry)
+  (COMMA nodeMapEntry)*
   ;
 
 /*
@@ -2429,10 +2429,10 @@ SEMICOLON
 * ============================================================================
 * 119. NODE ATTRIBUTE TARGET LIST
 * ============================================================================
-  /
+  */
   nodeAttributeTargetList
   : nodeAttributeTarget
-  (COMMA nodeAttributeTarget)
+  (COMMA nodeAttributeTarget)*
   ;
 
 /*
@@ -2452,10 +2452,10 @@ SEMICOLON
 * ============================================================================
 * 121. NODE SEMANTIC VALUE LIST
 * ============================================================================
-  /
+  */
   nodeSemanticValueList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2603,10 +2603,10 @@ SEMICOLON
 * ============================================================================
 * 136. NODE REFERENCE VALUE LIST
 * ============================================================================
-  /
+  */
   nodeReferenceValueList
   : nodeReference
-  (COMMA nodeReference)
+  (COMMA nodeReference)*
   ;
 
 /*
@@ -2626,10 +2626,10 @@ SEMICOLON
 * ============================================================================
 * 138. NODE MEMBER VALUE LIST
 * ============================================================================
-  /
+  */
   nodeMemberValueList
   : expression
-  (COMMA expression)
+  (COMMA expression)*
   ;
 
 /*
@@ -2661,10 +2661,10 @@ SEMICOLON
 * ============================================================================
 * 141. NODE REFERENCE PATH LIST
 * ============================================================================
-  /
+  */
   nodeReferencePathList
   : nodeReferencePath
-  (COMMA nodeReferencePath)
+  (COMMA nodeReferencePath)*
   ;
 
 /*
@@ -2682,7 +2682,7 @@ SEMICOLON
 * ============================================================================
 * 143. NODE GRAPH EDGE LIST OPTIONAL
 * ============================================================================
-  /
+  */
   optionalNodeGraphEdgeList
   : nodeGraphEdge
   ;
@@ -2692,7 +2692,7 @@ SEMICOLON
 * ============================================================================
 * 144. NODE GROUP MEMBER LIST
 * ============================================================================
-  /
+  */
   nodeGroupMemberList
   : nodeGroupMember
   ;
@@ -2702,7 +2702,7 @@ SEMICOLON
 * ============================================================================
 * 145. NODE BODY MEMBER LIST
 * ============================================================================
-  /
+  */
   nodeBodyMemberList
   : nodeMember
   ;
@@ -2712,10 +2712,10 @@ SEMICOLON
 * ============================================================================
 * 146. NODE QUALIFIED NAME LIST
 * ============================================================================
-  /
+  */
   nodeQualifiedNameList
   : qualifiedName
-  (COMMA qualifiedName)
+  (COMMA qualifiedName)*
   ;
 
 /*

@@ -1024,7 +1024,7 @@
  * ============================================================================
  */
 
-lexer grammar ZamaniLexer;
+lexer grammar ZamaniLexerGrammar;
 
 /*
  * ============================================================================
@@ -1033,15 +1033,18 @@ lexer grammar ZamaniLexer;
  *
  * IMPORTANT:
  *
- * The imported grammar name is `lexer`, because:
+ * The imported grammar name is `ZamaniLexerCore`, because:
  *
  *     grammar/lexer/lexer.g4
  *
  * declares:
  *
- *     lexer grammar lexer;
+ *     lexer grammar ZamaniLexerCore;
  *
- * ANTLR resolves this grammar through its configured grammar library path.
+ * (`lexer` is an ANTLR keyword and cannot be used as a grammar name.)
+ *
+ * ANTLR resolves this grammar through its configured grammar library path;
+ * grammar/tools/build_grammar.py stages every grammar by its declared name.
  *
  * Do not replace this with a filesystem path.
  * Do not import ZamaniTokens directly here.
@@ -1052,4 +1055,4 @@ lexer grammar ZamaniLexer;
  * ============================================================================
  */
 
-import lexer;
+import ZamaniLexerCore;

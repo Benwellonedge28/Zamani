@@ -571,7 +571,7 @@ options {
 
 import
     Constants,
-    Variables,
+    ZamaniVariableDeclarations,
     ZamaniDeclarationTypesParser,
     ZamaniDeclarationAliases,
     ZamaniDeclarationStructs,
@@ -582,7 +582,7 @@ import
     Interfaces,
     Traits,
     ZamaniImplementations,
-    Resources,
+    ResourceDeclarations,
     CapabilityDeclarations,
     ZamaniDomains
 ;
@@ -716,6 +716,4 @@ resourceCapabilityDeclaration
  * ============================================================================
  */
 
-domainDeclaration
-    : domainDeclaration
-    ;
+/* domainDeclaration is owned by domains.g4 (grammar ZamaniDomains). */

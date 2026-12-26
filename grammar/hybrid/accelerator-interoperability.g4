@@ -435,7 +435,7 @@ acceleratorParameterDeclaration
     : IDENTIFIER
       (
           ':'
-          typeExpr
+          typeExpression
       )?
     ;
 
@@ -479,7 +479,7 @@ acceleratorParameterList
 
 acceleratorReturnType
     : '->'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -714,7 +714,7 @@ acceleratorTransferClause
 
 acceleratorAsTypeClause
     : 'as'
-      typeExpr
+      typeExpression
     ;
 
 

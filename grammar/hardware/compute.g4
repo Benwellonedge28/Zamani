@@ -315,7 +315,7 @@ options {
  * around ZamaniLexer. The expression and name grammars are therefore consumed
  * as shared syntax authorities rather than reimplemented here.
  */
-import ZamaniExpressions, ZamaniNames;
+import Expressions, Names;
 
 
 /* ============================================================================

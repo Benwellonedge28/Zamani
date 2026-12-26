@@ -349,6 +349,14 @@
  *
  * The public construct therefore contains only actual message constructs.
  */
+parser grammar DistributedMessages;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Messages;
+
 distributedMessageConstruct
     : distributedMessageDeclaration
     | distributedMessageValue
@@ -1439,13 +1447,7 @@ optionalDistributedMessageArgumentList
  * ============================================================================
  */
 
-parser grammar DistributedMessages;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Messages;
 
 
 /*

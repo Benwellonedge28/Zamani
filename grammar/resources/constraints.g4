@@ -230,7 +230,7 @@
  * ============================================================================
  */
 
-parser grammar constraints;
+parser grammar ResourceConstraints;
 
 options {
     tokenVocab = ZamaniLexer;

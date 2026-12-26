@@ -307,7 +307,7 @@ options {
  */
 import
     AssignmentExpressions,
-    ConditionalsParser,
+    ExpressionConditionals,
     Ranges,
     Unary,
     Postfix,

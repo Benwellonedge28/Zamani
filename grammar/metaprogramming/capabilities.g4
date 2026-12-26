@@ -482,6 +482,12 @@
  * The composition grammar may consume this rule from metaprogramming
  * declarations, statements, expressions, and compile-time blocks.
  */
+parser grammar MetaprogrammingCapabilities;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 metaprogrammingCapabilityCore
     : metaprogrammingCapabilityDeclaration
     | metaprogrammingCapabilityRequirement

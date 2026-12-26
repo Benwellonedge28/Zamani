@@ -84,7 +84,7 @@
  * ============================================================================
  */
 
-parser grammar Resources;
+parser grammar ResourceDeclarations;
 
 /*
  * IMPORTANT:

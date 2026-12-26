@@ -981,7 +981,7 @@
  * ============================================================================
  */
 
-parser grammar ConditionalsParser;
+parser grammar ExpressionConditionals;
 
 options {
     tokenVocab = ZamaniLexer;

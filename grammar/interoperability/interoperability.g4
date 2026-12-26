@@ -530,9 +530,7 @@ interoperabilityForeignTypeMember
     : interoperabilityForeignTypeMemberDeclaration
     ;
 
-interoperabilityForeignTypeReference
-    : interoperabilityForeignTypeReference
-    ;
+/* interoperabilityForeignTypeReference is owned by foreign-types.g4. */
 
 
 /*
@@ -567,9 +565,7 @@ interoperabilityCallingConvention
     : interoperabilityCallingConventionDeclaration
     ;
 
-interoperabilityCallingConventionClause
-    : interoperabilityCallingConventionClause
-    ;
+/* interoperabilityCallingConventionClause is owned by calling-conventions.g4. */
 
 
 /*

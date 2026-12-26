@@ -851,6 +851,12 @@
  * Therefore context clauses use existing identifiers and delimiters rather
  * than inventing another keyword.
  */
+parser grammar MetaprogrammingCodeGeneration;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 codeGenerationDeclaration
     : generation codeGenerationContext?
     ;
@@ -1870,11 +1876,7 @@ metaprogrammingCodeGeneration
  * ============================================================================
  */
  
-parser grammar MetaprogrammingCodeGeneration;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
 
 
 /*

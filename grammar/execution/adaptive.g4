@@ -975,7 +975,7 @@
  * ============================================================================
  */
 
-parser grammar AdaptiveExpressions;
+parser grammar AdaptiveExpressionsAlternative;
 
 options {
     tokenVocab = ZamaniLexer;

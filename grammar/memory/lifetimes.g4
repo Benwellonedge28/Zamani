@@ -1258,9 +1258,9 @@ tokenVocab = ZamaniLexer;
 * <'request, 'resource, 'operation>
 * 
 * There is intentionally no fixed parameter count.
-  /
+  */
   lifetimeParameterList
-  : LT lifetimeParameter (COMMA lifetimeParameter) COMMA? GT
+  : LT lifetimeParameter (COMMA lifetimeParameter)* COMMA? GT
   ;
 
 /* ============================================================================
@@ -1304,12 +1304,12 @@ tokenVocab = ZamaniLexer;
 * 'a: 'b + 'c
 * 
 * The PLUS token is reused from the canonical language vocabulary.
-  /
+  */
   lifetimeBoundList
   : lifetimeName
   COLON
   lifetimeName
-  (PLUS lifetimeName)
+  (PLUS lifetimeName)*
   ;
 
 /* ============================================================================
@@ -1342,10 +1342,10 @@ tokenVocab = ZamaniLexer;
 * 'a: 'b, 'b: 'c
 * 
 * No fixed number of constraints is imposed.
-  /
+  */
   lifetimeConstraintList
   : lifetimeConstraint
-  (COMMA lifetimeConstraint)
+  (COMMA lifetimeConstraint)*
   COMMA?
   ;
 

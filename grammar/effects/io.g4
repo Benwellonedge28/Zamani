@@ -1082,7 +1082,7 @@ options {
 
 import
     Core,
-    Type,
+    Types,
     Expressions,
     EffectOperations,
     EffectSets

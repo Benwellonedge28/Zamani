@@ -797,7 +797,7 @@
  * ============================================================================
  */
 
-parser grammar SimulationExpressions;
+parser grammar SimulationExpressionsAlternative;
 
 options {
     tokenVocab = ZamaniLexer;

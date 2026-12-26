@@ -888,7 +888,9 @@ securityConstraintPredicate
 
 securityConstraintExpression
     : securityConstraintNot
-    | securityConstraintLogical
+    | securityConstraintExpression
+      securityConstraintLogicalOperator
+      securityConstraintExpression
     | securityConstraintComparison
     | securityConstraintPrimary
     ;
@@ -900,8 +902,13 @@ securityConstraintNot
     ;
 
 
+/*
+ * Binary logical constraints are written directly as a left-recursive
+ * alternative of securityConstraintExpression; ANTLR cannot handle the
+ * recursion when it passes through a separate rule.
+ */
 securityConstraintLogical
-    : securityConstraintExpression
+    : securityConstraintPrimary
       securityConstraintLogicalOperator
       securityConstraintExpression
     ;

@@ -487,7 +487,7 @@ hdlWireName
  */
 hdlWireType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 

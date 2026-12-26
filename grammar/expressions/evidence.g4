@@ -915,6 +915,12 @@
  * ============================================================================
  */
 
+parser grammar EvidenceExpressions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 evidenceExpression
     : EVIDENCE
       LPAREN

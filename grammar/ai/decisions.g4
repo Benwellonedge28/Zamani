@@ -518,18 +518,24 @@
 /*
  * Grammar composition
  */
-grammar decisions {
-    import
-        ../expressions/expressions,
-        ../types/types,
-        ../core/names,
-        ../core/attributes,
-        ../core/modifiers,
-        ../core/metadata,
-        ../ai/reasoning,
-        ../ai/evidence,
-        ../ai/provenance
-    ;
+parser grammar AIDecisions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+
+import
+    Expressions,
+    Types,
+    Names,
+    Attributes,
+    Modifiers,
+    Metadata,
+    AIReasoning,
+    AIEvidence,
+    AIProvenance
+;
 
 
 /*
@@ -839,4 +845,4 @@ decisionNamedArgument
 decisionExpression
     : DECISION decisionOperation decisionArgumentList?
     ;
-}
+

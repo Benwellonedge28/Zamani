@@ -303,8 +303,8 @@ options {
 }
 
 import
-    ZamaniExpressions,
-    ZamaniNames
+    Expressions,
+    Names
 ;
 
 

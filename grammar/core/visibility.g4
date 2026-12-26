@@ -316,7 +316,7 @@
  * ============================================================================
  */
 
-parser grammar Visibility;
+parser grammar VisibilityAlternative;
 
 options {
     tokenVocab = ZamaniTokens;

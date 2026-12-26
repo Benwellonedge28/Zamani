@@ -392,18 +392,27 @@ syntaxTree
 syntaxTreeNode
     : tokenTree
     ;
-```</WritingBlock>
 
-### Integration notes before marking this file done
-
-| Existing file | Required relationship |
-|---|---|
-| `grammar/macros/token-stream.g4` | Import and reuse its `tokenTree`; do not duplicate delimiter rules. |
-| `grammar/macros/macros.g4` | Add this component only through the existing macro composition chain. |
-| `declarations.g4` / `invocations.g4` | Keep their ownership; use syntax trees only where an explicit token-tree form is specified. |
-| `expansion.g4` / `hygiene.g4` | Consume the representation only where needed; expansion and hygiene remain downstream. |
-| `grammar/antlr/ZamaniParser.g4` | Integrate through the established parser composition path, not as a second root. |
-| `src/frontend/ast/` | Lower into the canonical AST with source provenance; do not create a parallel AST hierarchy. |
-| `src/compiler/macro_engine.rs` | This grammar does not make the existing string-template engine token-tree-aware. That requires a separate implementation contract and tests. |
-
-**Important build gate:** this file assumes ANTLR can resolve the imported grammar named `tokenStream` from the repository’s configured grammar search path, and that `ZamaniLexer` is the generated vocabulary name. Verify those two names and the generation command in CI before calling it production-ready. I have provided the file content here; I have not committed it to GitHub or run ANTLR generation against the repository.
+/*
+ * ============================================================================
+ * AUTHORING NOTES (not grammar source)
+ * ============================================================================
+ *
+ * The text below was found after the last rule of this file. It is kept as
+ * a comment so the integration notes are not lost and ANTLR can process the
+ * grammar.
+ *
+ * ### Integration notes before marking this file done
+ *
+ * | Existing file | Required relationship |
+ * |---|---|
+ * | `grammar/macros/token-stream.g4` | Import and reuse its `tokenTree`; do not duplicate delimiter rules. |
+ * | `grammar/macros/macros.g4` | Add this component only through the existing macro composition chain. |
+ * | `declarations.g4` / `invocations.g4` | Keep their ownership; use syntax trees only where an explicit token-tree form is specified. |
+ * | `expansion.g4` / `hygiene.g4` | Consume the representation only where needed; expansion and hygiene remain downstream. |
+ * | `grammar/antlr/ZamaniParser.g4` | Integrate through the established parser composition path, not as a second root. |
+ * | `src/frontend/ast/` | Lower into the canonical AST with source provenance; do not create a parallel AST hierarchy. |
+ * | `src/compiler/macro_engine.rs` | This grammar does not make the existing string-template engine token-tree-aware. That requires a separate implementation contract and tests. |
+ *
+ * **Important build gate:** this file assumes ANTLR can resolve the imported grammar named `tokenStream` from the repository’s configured grammar search path, and that `ZamaniLexer` is the generated vocabulary name. Verify those two names and the generation command in CI before calling it production-ready. I have provided the file content here; I have not committed it to GitHub or run ANTLR generation against the repository.
+ */

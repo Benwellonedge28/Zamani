@@ -283,7 +283,7 @@ import
     Types,
     Visibility,
     Modifiers,
-    Resources,
+    ResourceDeclarations,
     ZamaniDeclarationAliases
 ;
 

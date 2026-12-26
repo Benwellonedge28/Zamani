@@ -1076,6 +1076,12 @@
  * ============================================================================
  */
 
+parser grammar ExecutionEnvironments;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 executionEnvironmentDeclaration
     : environmentKeyword
       identifier

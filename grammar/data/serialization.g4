@@ -524,7 +524,7 @@ deserializationSourceClause
 
 deserializationTargetClause
     : AS
-      typeExpr
+      typeExpression
     ;
 
 
@@ -575,7 +575,7 @@ deserializationExpression
 
 serializationExpressionTargetClause
     : AS
-      typeExpr
+      typeExpression
     ;
 
 serializationExpressionOptions
@@ -687,7 +687,7 @@ serializationSchemaOption
 
 serializationTypeOption
     : TYPE
-      typeExpr
+      typeExpression
     ;
 
 
@@ -1116,7 +1116,7 @@ serializationContractTypeParameters
 
 serializationTypeParameter
     : IDENTIFIER
-      (COLON typeExpr)?
+      (COLON typeExpression)?
     ;
 
 
@@ -1194,7 +1194,7 @@ serializationContractSchema
 serializationContractType
     : TYPE
       ASSIGN
-      typeExpr
+      typeExpression
       SEMICOLON
     ;
 

@@ -417,6 +417,15 @@
  * ============================================================================
  */
 
+parser grammar Deduction;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Types,
+       Expressions;
+
 deductionConstruct
     : deductionDeclaration
     | deductionInvocation
@@ -2518,14 +2527,7 @@ deductionSourceTarget
  * ============================================================================
  */
  
-parser grammar Deduction;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Types,
-       Expressions;
 
 
 /* ============================================================================

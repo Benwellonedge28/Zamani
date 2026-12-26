@@ -518,6 +518,12 @@
  * ============================================================================
  */
 
+parser grammar CInterop;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 cInteropDeclaration
     : cAbiBlock
     | cFunctionDeclaration
@@ -933,10 +939,14 @@ cAnnotationKeyValue
  * ============================================================================
  */
 
+/*
+ * Pointer and array declarators are direct left-recursive alternatives so
+ * ANTLR can parse them; cPointerType and cArrayType describe one level each.
+ */
 cTypeReference
-    : cNamedType
-    | cPointerType
-    | cArrayType
+    : cTypeReference STAR
+    | cTypeReference LBRACKET cExpression? RBRACKET
+    | cNamedType
     | cFunctionType
     | cQualifiedType
     ;
@@ -950,11 +960,13 @@ cQualifiedType
     ;
 
 cPointerType
-    : cTypeReference STAR
+    : cNamedType STAR
+    | cQualifiedType STAR
     ;
 
 cArrayType
-    : cTypeReference LBRACKET cExpression? RBRACKET
+    : cNamedType LBRACKET cExpression? RBRACKET
+    | cQualifiedType LBRACKET cExpression? RBRACKET
     ;
 
 cFunctionType

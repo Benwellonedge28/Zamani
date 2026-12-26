@@ -944,7 +944,7 @@
  * ============================================================================
  */
 
-parser grammar Requirements;
+parser grammar ResourceRequirements;
 
 options {
     tokenVocab = ZamaniLexer;

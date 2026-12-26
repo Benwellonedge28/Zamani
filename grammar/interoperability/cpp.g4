@@ -357,7 +357,7 @@ import
  */
 
 cppInterop
-    : cppItem*
+    : cppItem+
     ;
 
 

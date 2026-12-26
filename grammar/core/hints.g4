@@ -1144,10 +1144,10 @@ hintArgument
 * ============================================================================
 * 
 * There is no fixed maximum.
-  /
+  */
   hintList
   : hintExpression
-  (COMMA hintExpression)
+  (COMMA hintExpression)*
   ;
 
 optionalHintList

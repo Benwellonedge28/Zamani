@@ -390,7 +390,7 @@ import
     Names,
     Attributes,
     Expressions,
-    Type
+    Types
 ;
 
 

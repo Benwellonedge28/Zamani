@@ -870,6 +870,12 @@
  *
  * This avoids duplicate parser-rule ownership.
  */
+parser grammar CoreIdentifiers;
+
+options {
+    tokenVocab = ZamaniTokens;
+}
+
 identifierReference
     : IDENTIFIER
     ;
@@ -1738,11 +1744,7 @@ identifierPair
  * ============================================================================
  */
  
-parser grammar CoreIdentifiers;
 
-options {
-    tokenVocab = ZamaniTokens;
-}
 
 
 /*

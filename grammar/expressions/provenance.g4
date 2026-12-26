@@ -386,6 +386,12 @@
  * Whether an empty provenance query is meaningful is a semantic question, not
  * a parser question.
  */
+parser grammar ProvenanceExpressions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 provenanceExpression
     : PROVENANCE
       LPAREN

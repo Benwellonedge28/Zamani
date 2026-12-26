@@ -888,7 +888,7 @@ hostDeviceTransferClause
 
 hostDeviceAsClause
     : 'as'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -1312,7 +1312,7 @@ hostDeviceExpression
  * Reuses the canonical type language.
  */
 hostDeviceTypeContext
-    : typeExpr
+    : typeExpression
     ;
 
 

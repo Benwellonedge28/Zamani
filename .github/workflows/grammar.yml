@@ -1,0 +1,51 @@
+name: Grammar — Zamani ANTLR
+
+on:
+  push:
+    paths:
+      - "grammar/**"
+      - ".github/workflows/grammar.yml"
+  pull_request:
+    paths:
+      - "grammar/**"
+      - ".github/workflows/grammar.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ANTLR_VERSION: "4.13.2"
+  ANTLR_SHA256: "eae2dfa119a64327444672aff63e9ec35a20180dc5b8090b7a6ab85125df4d76"
+
+jobs:
+  generate:
+    name: "Generate parser (ANTLR ${{ env.ANTLR_VERSION }})"
+    runs-on: ubuntu-latest
+    steps:
+      # The repository holds three files whose names contain line breaks
+      # (grammar/types/array-types.g4 followed by comment text). A full
+      # checkout fails on them, so only grammar/ is checked out, without them.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /grammar/
+            !/grammar/types/array-types.g4?*
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download ANTLR
+        run: |
+          curl -sSfL -o antlr.jar \
+            "https://repo1.maven.org/maven2/org/antlr/antlr4/${ANTLR_VERSION}/antlr4-${ANTLR_VERSION}-complete.jar"
+          echo "${ANTLR_SHA256}  antlr.jar" | sha256sum --check -
+
+      # The Java listener and parser exceed JVM class-file limits for a
+      # grammar of this size, so this job checks that ANTLR generates the
+      # recognizers; it does not compile them.
+      - name: Generate lexer and parser
+        run: python3 grammar/tools/build_grammar.py --antlr-jar antlr.jar --antlr-arg=-no-listener

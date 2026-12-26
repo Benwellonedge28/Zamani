@@ -1073,6 +1073,21 @@
  * ============================================================================
  */
 
+parser grammar Macros;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import
+    MacroDeclarations,
+    invocations,
+    expansion,
+    hygiene,
+    diagnostics,
+    syntaxTree
+;
+
 macroElement
     : macroDeclaration
     | macroExpression
@@ -1106,20 +1121,7 @@ macroElement
  * ============================================================================
  */
 
-parser grammar Macros;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import
-    MacroDeclarations,
-    invocations,
-    expansion,
-    hygiene,
-    diagnostics,
-    syntaxTree
-;
 
 
 /*

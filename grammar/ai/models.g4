@@ -1776,7 +1776,7 @@ options {
  */
 import
     Annotations,
-    Type,
+    Types,
     Expressions,
     FunctionGenerics
 ;

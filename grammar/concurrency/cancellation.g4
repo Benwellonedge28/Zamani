@@ -238,6 +238,12 @@
  *
  * Stable public parser entry point.
  */
+parser grammar Cancellation;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 cancellationConstruct
     : cancellationDeclaration
     | cancellationScope

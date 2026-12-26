@@ -391,6 +391,12 @@
  * ============================================================================
  */
 
+parser grammar Clocks;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 hdlClockDeclaration
     : K_CLOCK
       identifier

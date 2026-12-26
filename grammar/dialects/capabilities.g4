@@ -860,7 +860,7 @@ dialectCapabilityContractMember
 
 
 dialectCapabilityContractList
-    : dialectCapabilityContract+
+    : dialectCapabilityContractMember+
     ;
 
 

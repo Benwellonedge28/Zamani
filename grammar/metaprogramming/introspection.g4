@@ -321,7 +321,7 @@ options {
 
 import
     Names,
-    Type,
+    Types,
     Literals
 ;
 

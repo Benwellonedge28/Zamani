@@ -605,7 +605,7 @@ options {
  * canonical shared grammar components.
  */
 unionDeclaration
-    : declarationModifiers*
+    : declarationModifiers
       attribute*
       K_UNION
       identifier

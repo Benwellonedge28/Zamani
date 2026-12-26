@@ -1365,7 +1365,6 @@ effectOperationReferenceConstruct
 effectHandlingConstruct
     : handleExpression
     | handleStatement
-    | effectHandlingConstruct
     ;
 
 /*

@@ -501,7 +501,7 @@ streamTypeParameter
     ;
 
 streamTypeParameterBound
-    : COLON typeExpr
+    : COLON typeExpression
     ;
 
 
@@ -517,7 +517,7 @@ streamTypeParameterBound
  */
 
 streamElementType
-    : COLON typeExpr
+    : COLON typeExpression
     ;
 
 
@@ -640,7 +640,7 @@ streamSourceDeclaration
     ;
 
 streamEndpointType
-    : COLON typeExpr
+    : COLON typeExpression
     ;
 
 streamEndpointArguments
@@ -1109,7 +1109,7 @@ streamHintDeclaration
  */
 
 streamType
-    : typeExpr
+    : typeExpression
     ;
 
 streamExpression

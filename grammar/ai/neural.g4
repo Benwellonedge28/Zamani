@@ -767,6 +767,12 @@
  *
  * The spelling is not hard-coded here.
  */
+parser grammar Neural;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 neuralConstruct
     : neuralDeclaration
     | neuralComponent

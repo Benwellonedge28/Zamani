@@ -599,6 +599,15 @@
  * and classification may be computed from compile-time semantic information.
  */
 
+parser grammar CompileArtifacts;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Core,
+       Expressions;
+
 compileArtifactSpecification
     : expression
     | compileArtifactPropertyBlock
@@ -1704,14 +1713,7 @@ compileArtifactEntry
  * ============================================================================
  */
 
-parser grammar CompileArtifacts;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Core,
-       Expressions;
 
 
 /*

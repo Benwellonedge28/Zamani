@@ -551,13 +551,13 @@ tokenVocab = ZamaniLexer;
 * tensor::rank
 * quantum::shape
 
-/
+*/
 typeLevelOperation
 : IDENTIFIER
 (
 DOUBLE_COLON
 IDENTIFIER
-)
+)*
 ;
 
 /* ============================================================================
@@ -706,14 +706,14 @@ IDENTIFIER
 * ============================================================================
 * 
 * No finite argument limit is encoded.
-  /
+  */
   typeLevelArgumentList
   : LPAREN
   typeLevelArgument
   (
   COMMA
   typeLevelArgument
-  )
+  )*
   COMMA?
   RPAREN
   ;
@@ -897,7 +897,7 @@ typeLevelResultAnnotation
 * 
 * The canonical metaprogramming composition layer decides where such a block
 * is legal.
-  /
+  */
   typeLevelBlock
   : LBRACE
   typeLevelBlockElement
@@ -1737,8 +1737,3 @@ typeExpression
 * 
 * ============================================================================
   */
-  parser grammar TypeLevelMetaprogramming;
-
-options {
-tokenVocab = ZamaniLexer;
-}

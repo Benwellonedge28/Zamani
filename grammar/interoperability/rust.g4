@@ -365,7 +365,7 @@ import
  */
 
 rustInterop
-    : rustItem*
+    : rustItem+
     ;
 
 

@@ -651,7 +651,7 @@
  * ============================================================================
  */
 
-parser grammar AICapabilities;
+parser grammar AICapabilitiesAlternative;
 
 options {
     tokenVocab = ZamaniLexer;

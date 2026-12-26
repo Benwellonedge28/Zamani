@@ -624,7 +624,7 @@ hdlPortName
 
 hdlPortType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 

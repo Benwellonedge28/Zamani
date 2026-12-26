@@ -561,7 +561,7 @@ miningDeclarationSignature
 
 miningReturnType
     : THIN_ARROW
-      typeExpr
+      typeExpression
     ;
 
 
@@ -670,7 +670,7 @@ miningSourceDeclaration
 
 miningSourceType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 miningSourceInitializer
@@ -695,7 +695,7 @@ miningInputDeclaration
 
 miningInputType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 miningInputInitializer
@@ -888,7 +888,7 @@ miningParameterDeclaration
 
 miningParameterType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 miningParameterInitializer
@@ -1238,7 +1238,7 @@ miningOutputDeclaration
 
 miningOutputType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 miningOutputInitializer
@@ -1527,10 +1527,10 @@ miningGenericArguments
     ;
 
 miningTypeArgumentList
-    : typeExpr
+    : typeExpression
       (
           COMMA
-          typeExpr
+          typeExpression
       )*
       COMMA?
     ;

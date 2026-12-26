@@ -2055,7 +2055,7 @@
  * ============================================================================
  */
 
-parser grammar syntaxTree;
+parser grammar syntaxTreeAlternative;
 
 options {
     tokenVocab = ZamaniLexer;

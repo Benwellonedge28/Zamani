@@ -438,7 +438,7 @@ import
     ModelDeployment,
 
     AIReasoning,
-    AIInduction,
+    Induction,
     Deduction,
     Abduction,
 
@@ -450,19 +450,19 @@ import
 
     AILearning,
     AIAdaptation,
-    Feedback,
+    AIFeedback,
     AITransferLearning,
     AIReinforcement,
     AIFederatedLearning,
 
     Neural,
-    Symbolic,
-    NeuralSymbolic,
+    AISymbolic,
+    AINeuralSymbolic,
 
     AIUncertainty,
     AIProbability,
     AIProbabilistic,
-    Distributions,
+    AIDistributions,
     AIConfidence,
 
     AICausality,
@@ -547,7 +547,7 @@ aiCoreConstruct
  */
 
 aiReasoningConstruct
-    : aiReasoningConstruct
+    : reasonStatement
     | aiInductionConstruct
     | deductionConstruct
     | aiAbductionConstruct
@@ -570,7 +570,7 @@ aiReasoningConstruct
  */
 
 aiKnowledgeConstruct
-    : aiKnowledgeConstruct
+    : knowledgeExpression
     | fact
     | aiAssertionConstruct
     | aiRetractionConstruct
@@ -585,7 +585,7 @@ aiKnowledgeConstruct
  */
 
 aiLearningConstruct
-    : aiLearningConstruct
+    : learnStatement
     | aiAdaptationConstruct
     | feedbackConstruct
     | transferLearningConstruct
@@ -601,7 +601,7 @@ aiLearningConstruct
  */
 
 aiUncertaintyConstruct
-    : aiUncertaintyConstruct
+    : uncertaintyExpression
     | aiProbabilityConstruct
     | aiProbabilisticConstruct
     | distributionConstruct
@@ -616,12 +616,12 @@ aiUncertaintyConstruct
  */
 
 aiEvidenceConstruct
-    : aiEvidenceConstruct
+    : evidenceExpression
     | aiEvidenceStatement
     ;
 
 aiExplanationConstruct
-    : aiExplanationConstruct
+    : explainStatement
     | aiExplanationStatement
     ;
 
@@ -632,9 +632,7 @@ aiExplanationConstruct
  * ============================================================================
  */
 
-aiCausalityConstruct
-    : aiCausalityConstruct
-    ;
+/* aiCausalityConstruct is owned by causality.g4 (grammar AICausality). */
 
 
 /*

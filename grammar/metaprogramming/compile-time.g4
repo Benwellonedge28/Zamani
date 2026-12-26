@@ -458,7 +458,7 @@
  * ============================================================================
  */
 
-parser grammar CompileTime;
+parser grammar MetaprogrammingCompileTime;
 
 options {
     tokenVocab = ZamaniLexer;

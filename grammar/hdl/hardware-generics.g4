@@ -368,7 +368,7 @@ hardwareGenericParameter
  */
 
 hardwareGenericTypeClause
-    : COLON typeExpr
+    : COLON typeExpression
     ;
 
 
@@ -587,7 +587,7 @@ hardwareGenericReference
  */
 
 hardwareGenericTypeArgument
-    : typeExpr
+    : typeExpression
     ;
 
 
@@ -832,7 +832,7 @@ hardwareValueGenericParameter
 hardwareTypeGenericParameter
     : hardwareGenericAttributes?
       identifier
-      COLON typeExpr
+      COLON typeExpression
     ;
 
 

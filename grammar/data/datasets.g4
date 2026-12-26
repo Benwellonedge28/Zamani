@@ -530,7 +530,7 @@ RBRACE
 * }
 * 
 * No physical storage or execution model is implied.
-  /
+  */
   datasetRegion
   : datasetAnnotation
   identifier
@@ -910,7 +910,7 @@ expression
 * Join strategy is semantic.
 * 
 * Vendor/database-specific join syntax does not belong here.
-  /
+  */
   datasetJoin
   : datasetAnnotation
   identifier?
@@ -961,7 +961,7 @@ COMMA?
 * semantics when explicitly supplied.
 * 
 * They are not compiler-wide limits.
-  /
+  */
   datasetSample
   : datasetAnnotation
   identifier?
@@ -981,7 +981,7 @@ expression
 * ============================================================================
 * 17. BATCHING
 * ============================================================================
-  /
+  */
   datasetBatch
   : datasetAnnotation
   identifier?
@@ -1001,7 +1001,7 @@ expression
 * ============================================================================
 * 18. WINDOWS
 * ============================================================================
-  /
+  */
   datasetWindow
   : datasetAnnotation
   identifier?
@@ -1021,7 +1021,7 @@ expression
 * ============================================================================
 * 19. ORDERING
 * ============================================================================
-  /
+  */
   datasetOrder
   : datasetAnnotation
   identifier?
@@ -1041,7 +1041,7 @@ expression
 * ============================================================================
 * 20. SHUFFLING
 * ============================================================================
-  /
+  */
   datasetShuffle
   : datasetAnnotation
   identifier?
@@ -1073,7 +1073,7 @@ expression
 * device
 * storage provider.
 
-/
+*/
 datasetCache
 : datasetAnnotation
 identifier?
@@ -1093,7 +1093,7 @@ expression
 * ============================================================================
 * 22. MATERIALIZATION
 * ============================================================================
-  /
+  */
   datasetMaterialize
   : datasetAnnotation
   identifier?

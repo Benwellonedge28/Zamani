@@ -416,6 +416,17 @@
  * ============================================================================
  */
 
+parser grammar Modifiers;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import
+    Names,
+    Visibility
+    ;
+
 modifier
     : coreModifier
     | extensionModifier
@@ -1472,16 +1483,7 @@ modifierValueList
  * ============================================================================
  */
 
-parser grammar Modifiers;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import
-    Names,
-    Visibility
-    ;
 
 
 /*

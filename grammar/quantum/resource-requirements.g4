@@ -1177,7 +1177,7 @@ options {
     tokenVocab = ZamaniLexer;
 }
 
-import Resources;
+import ResourceDeclarations;
 
 
 /*

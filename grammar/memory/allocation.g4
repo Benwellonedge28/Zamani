@@ -690,13 +690,13 @@ LPAREN allocationArgumentList? RPAREN
 * policies;
 * domain-specific semantic metadata.
 
-/
+*/
 allocationArgumentList
 : allocationArgument
 (
 COMMA
 allocationArgument
-)
+)*
 COMMA?
 ;
 

@@ -704,6 +704,12 @@
  * `qualifiedName` remains owned by the canonical name/path subsystem.
  */
 
+parser grammar CompileProfiles;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 compileProfile
     : PROFILE identifier compileProfileInheritance? compileProfileBody
     ;
