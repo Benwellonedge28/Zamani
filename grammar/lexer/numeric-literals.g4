@@ -1227,6 +1227,18 @@ fragment OCTAL_INTEGER
  *
  * No target floating-point representation is implied.
  */
+/*
+ * An integer directly followed by a range operator, as in `0..10` or
+ * `1..=10`. Without this token the FLOAT form `1.` would take the first
+ * period and `0..10` would lex as `0.` and `.10`. The Rust lexer
+ * (src/frontend/lexer/number.rs) keeps `1.` as a float and leaves a range
+ * operator alone; a longer token is the target-independent way to do the
+ * same here. The token text is the integer followed by the operator.
+ */
+INTEGER_RANGE_START
+    : DECIMAL_DIGITS '..' '='?
+    ;
+
 FLOAT
     : DECIMAL_DIGITS
       '.'

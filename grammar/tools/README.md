@@ -38,6 +38,33 @@ cd target/grammar/staging
 java -Xss64m -Xmx6g -cp ../../../antlr.jar org.antlr.v4.gui.Interpreter Zamani.g4 program -tree path/to/file.zm
 ```
 
+## Parsing test programs
+
+`InterpreterParse.java` parses files with the generated lexer and the parser
+loaded from `Zamani.interp`, without compiling the generated parser:
+
+```sh
+G=target/grammar/generated/java
+mkdir -p target/grammar/classes
+javac -cp antlr.jar -d target/grammar/classes $G/ZamaniLexer.java grammar/tools/InterpreterParse.java
+java -Xss256m -Xmx4g -Dmode=SLL -cp antlr.jar:target/grammar/classes \
+    InterpreterParse $G/Zamani.interp program src/frontend/parser/tests/fixtures/root.zm
+```
+
+After adding keyword tokens, regenerate the list of keywords that are also
+valid names with `python3 grammar/tools/gen_contextual_keywords.py`.
+
+## Hidden rules
+
+ANTLR keeps the first definition of a rule it meets while merging imported
+grammars (depth first, in import order) and silently drops later ones. When a
+later definition differs, the parser does not accept that syntax. To list
+them:
+
+```sh
+python3 grammar/tools/build_grammar.py --hidden-rules
+```
+
 ## Current state
 
 - ANTLR generates the lexer and parser with no errors.
@@ -45,16 +72,23 @@ java -Xss64m -Xmx6g -cp ../../../antlr.jar org.antlr.v4.gui.Interpreter Zamani.g
   placeholders in `core/compilation-unit.g4` (`CONSTRAINT_DECLARATION`,
   `PREFERENCE_DECLARATION`, `EXTERN_DECLARATION`, `LANGUAGE_DECLARATION`,
   `TEMPORAL_STATEMENT`) whose constructs no grammar defines yet.
-- Keywords that parser rules used but no lexer defined are in
-  `lexer/contextual-keywords.g4`. `identifier` accepts all of them
-  (`core/contextual-keywords.g4`), so they still work as names.
+- Keyword tokens are also valid names, apart from 81 reserved and primitive
+  type spellings listed in `core/contextual-keywords.g4`, which is generated
+  from the lexer's token list. The test programs use words such as `value`,
+  `input`, `result` and `data` as names.
 - `antlr/ZamaniParserBridges.g4` connects references that had no owning rule
   to the rule that owns the construct. Each bridge should go once the
   referencing grammar uses the owning rule directly.
-- Variable declarations, function declarations and function bodies with
-  `let`, arithmetic and `return` parse without errors. `import a::b;`,
-  struct literals (`Point { x: 1.0 }`) and `if` without parentheses do not
-  parse yet.
-- The ANTLR interpreter needs several minutes for a small function, so it is
-  for spot checks only. The Java target cannot be compiled at this size (the
-  class-file constant pool and method size limits are exceeded).
+- `--hidden-rules` reports 224 rules whose hidden definitions differ from the
+  ones in use.
+- These parse without errors: `let` and `let mut` bindings, functions,
+  `import a::b;`, struct literals, `as` casts, `if`/`else` without
+  parentheses, `for i in 0..10`, `pub module a { ... }`, the root module test
+  program (`src/frontend/parser/tests/fixtures/root.zm`) and the source
+  snippets in the Rust parser's domain tests.
+- Parsing is slow. The grammar is large enough that each new prediction
+  decision costs about a second, and full-context prediction on the HDL and
+  quantum test programs runs for more than 15 minutes. Use SLL prediction
+  for spot checks. The Java target cannot be compiled at this size (the
+  class-file constant pool and method size limits are exceeded); the ANTLR
+  interpreter loading `Zamani.interp` works.

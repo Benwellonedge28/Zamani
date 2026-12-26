@@ -138,6 +138,60 @@ def resolve(files: list[GrammarFile], root: str) -> tuple[list[GrammarFile], lis
     return reachable, problems
 
 
+_RULE_START = re.compile(r"^[ \t]*(?:fragment[ \t]+)?([A-Za-z_]\w*)[ \t\n]*(?:\[[^\]]*\][ \t\n]*)?:", re.M)
+
+
+def rule_bodies(text: str) -> dict[str, tuple[int, str]]:
+    """Map each rule name to (line, body with whitespace collapsed)."""
+    text = strip_comments(text)
+    rules: dict[str, tuple[int, str]] = {}
+    pos = 0
+    while True:
+        match = _RULE_START.search(text, pos)
+        if not match:
+            return rules
+        i, depth = match.end(), 0
+        while i < len(text):
+            ch = text[i]
+            if ch == "'":
+                j = i + 1
+                while j < len(text) and text[j] != "'":
+                    j += 2 if text[j] == "\\" else 1
+                i = j + 1
+                continue
+            if ch in "({":
+                depth += 1
+            elif ch in ")}":
+                depth -= 1
+            elif ch == ";" and depth <= 0:
+                break
+            i += 1
+        name = match.group(1)
+        if name not in ("grammar", "import", "options", "tokens", "channels", "mode"):
+            line = text.count("\n", 0, match.start()) + 1
+            rules.setdefault(name, (line, " ".join(text[match.end():i].split())))
+        pos = i + 1
+
+
+def hidden_rules(reachable: list[GrammarFile]) -> list[tuple[str, str, list[str]]]:
+    """Rules that an earlier grammar in import order hides with a different body.
+
+    ANTLR keeps the first definition of a rule it meets while merging imported
+    grammars (depth-first, in import order) and silently drops the rest, so a
+    differing later definition is syntax the generated parser does not accept.
+    """
+    first: dict[str, tuple[str, str]] = {}
+    hidden: dict[str, list[str]] = {}
+    for grammar in reachable:
+        rel = str(grammar.path.relative_to(GRAMMAR_DIR))
+        for name, (line, body) in rule_bodies(grammar.path.read_text(encoding="utf-8", errors="replace")).items():
+            if name not in first:
+                first[name] = (f"{rel}:{line}", body)
+            elif body != first[name][1]:
+                hidden.setdefault(name, []).append(f"{rel}:{line}")
+    return [(name, first[name][0], places) for name, places in sorted(hidden.items())]
+
+
 def stage(reachable: list[GrammarFile], staging: Path) -> None:
     if staging.exists():
         shutil.rmtree(staging)
@@ -162,6 +216,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument(
         "--list", action="store_true", help="print the staged grammars and stop"
     )
+    parser.add_argument(
+        "--hidden-rules",
+        action="store_true",
+        help="print rules whose later, different definitions ANTLR drops, and stop",
+    )
     args = parser.parse_args(argv)
 
     files = scan(GRAMMAR_DIR)
@@ -181,6 +240,12 @@ def main(argv: list[str]) -> int:
     staging = args.out / "staging"
     generated = args.out / "generated" / args.language.lower()
     stage(reachable, staging)
+    if args.hidden_rules:
+        found = hidden_rules(reachable)
+        for name, used, places in found:
+            print(f"{name}\tused: {used}\thidden: {', '.join(places)}")
+        print(f"{len(found)} rule(s) have a hidden definition that differs from the one used")
+        return 0
     if args.list:
         for grammar in reachable:
             print(f"{grammar.name}\t{grammar.kind}\t{grammar.path.relative_to(GRAMMAR_DIR)}")

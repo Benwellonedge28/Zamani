@@ -10,10 +10,23 @@
  *     ContextualKeywords
  *
  * Role:
- *     Lists the contextual keyword tokens from
- *     grammar/lexer/contextual-keywords.g4. `identifier` (core/names.g4)
- *     accepts any of them, so these words act as keywords only where a
- *     grammar rule asks for them and remain valid names everywhere else.
+ *     Lists every keyword token that may also be used as a name.
+ *     `identifier` (core/names.g4) accepts any of them, so these words act as
+ *     keywords only where a grammar rule asks for them and remain valid names
+ *     everywhere else (grammar/specification/lexical.md, sections 19 to 21:
+ *     domain words stay identifiers; the reserved set stays small).
+ *
+ *     Only these spellings are reserved and never names:
+ *
+ *         core:       let var mut const fn return if else for in while loop break continue match case when true false nil none null and or
+ *                     not module import export use as from type struct enum trait impl class interface where pub public private protected static this self super new async await spawn yield try catch finally throw move _
+ *         primitive:  i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f16 f32 f64 f128 bool int float str string char byte void
+ *
+ *     The core list follows the core, module, declaration and control-flow
+ *     keyword groups of src/frontend/lexer/token_kind.rs.
+ *
+ *     Generated from the lexer's token list; regenerate after adding
+ *     keyword tokens.
  * ============================================================================
  */
 
@@ -26,20 +39,46 @@ options {
 contextualKeyword
     : ABDUCE
     | ABI
+    | 'abort'
+    | ABSTRACT
+    | 'accelerate'
+    | ACCELERATOR
+    | 'according_to'
+    | ACQUIRE
     | ACQUIRE_ORDER
     | ACQ_REL
+    | ACTION
     | ACTIVE
+    | ACTOR
+    | ACTORS
+    | ADAPT
+    | ADAPTATION
+    | 'adapted'
+    | 'adapter'
     | ADAPTIVE
     | ADAPTS
     | ADD
     | ADDRESS
     | ADDRESS_SPACE
     | ADJACENT
+    | ADJOINT
+    | ADJUST
+    | ADMIN
+    | AESI
+    | AFFINE
     | AFFINITY
     | AFTER
     | AGAINST
     | AGE
+    | AGENT
+    | AGENTS
+    | AGGREGATE_KW
+    | AI
+    | 'algorithm'
+    | ALIAS
+    | ALIGNMENT
     | ALL
+    | ALLOW
     | ALLOWS
     | ALLOWZERO
     | ALPHA
@@ -50,9 +89,13 @@ contextualKeyword
     | ANALYSIS
     | ANALYZE
     | ANTI_AFFINITY
+    | ANTI_KW
     | ANY
     | ANYTYPE
     | API
+    | APPEND_KW
+    | APPEND_ONLY_KW
+    | APPLY
     | APPROXIMATE
     | ARCHITECTURE
     | ARCHIVE
@@ -61,27 +104,49 @@ contextualKeyword
     | ARRIVE
     | ARTIFACT
     | ASC
+    | ASCENDING_KW
+    | ASESI
+    | ASI
     | ASIC
+    | ASSERT
+    | ASSERT_KNOWLEDGE
     | ASSERT_TIMING
     | ASSOCIATED
     | ASSOCIATIVITY
+    | ASSUME
+    | ASSUMPTION
+    | 'at'
     | ATOMIC
     | ATTENUATE
+    | 'attestation'
+    | 'attributes'
+    | ATTRIBUTE_KW
+    | 'attribution'
     | AT_LEAST
     | AT_MOST
+    | AUDIT
     | AUTHORITY
     | AUTOMATIC
+    | AVAILABILITY
     | AVAILABLE
     | AVOID
     | BALANCED
+    | BANDWIDTH
+    | BARRIER
+    | 'based_on'
     | BATCH
+    | 'because'
     | BEFORE
+    | BELIEF
     | BETA
+    | 'between'
     | BIDIRECTIONAL
     | BIND
     | BINDING
+    | BIONANO
     | BIT
     | BLOCKING
+    | 'borrowed'
     | BOUNDARY
     | BOUNDED
     | BUDGET
@@ -118,8 +183,8 @@ contextualKeyword
     | BUILTIN_TYPEOF
     | BUILTIN_WORKGROUP
     | BUILTIN_WORKITEM
+    | BUSINESS
     | BY
-    | BYTE
     | BYTE_ORDER
     | CACHE
     | CACHING
@@ -143,44 +208,73 @@ contextualKeyword
     | CANCEL_SCOPE
     | CANDIDATE
     | CANONICAL
+    | 'canonical_source'
+    | CAPABILITIES
+    | CAPABILITY
     | CAPABILITY_CONTRACT
     | CAPABILITY_SET
+    | CAPACITY
     | CAPTURE
     | CARDINALITY
+    | CHANNEL
     | CHARACTERIZATION
     | CHECK
     | CHECKPOINT
+    | CHECKPOINTED_KW
     | CHECKPOINTING
     | CHECK_CANCELLATION
     | CHILD
     | CHILDREN
     | CHUNKING
+    | CIRCUIT
+    | 'citation'
+    | 'claim'
+    | 'claimed'
+    | CLASSICAL
     | CLASSIFICATION
+    | CLEAR_KW
+    | CLOCK
     | CLOCKING
     | CLOCK_DOMAIN
     | CLOSE
     | CLOSED
+    | 'cluster'
     | CODE
+    | CODE_GENERATION
+    | COGNITIVE
     | COHERENCY
     | COHERENT
     | COLD
+    | COLLECTION_KW
     | COLLECTIVE
+    | COLLECT_KW
     | COLOCATE
+    | COLUMN
+    | COLUMNS
     | COMBINATIONAL
     | COMMUNICATION
     | COMPARE_EXCHANGE
+    | COMPATIBILITY_KW
     | COMPATIBLE
+    | COMPILE
     | COMPILER
     | COMPLETED
+    | 'completion'
     | COMPLEX_LITERAL
     | COMPOSE
+    | 'composed'
     | COMPOSES
     | COMPRESSION
+    | COMPTIME
     | COMPTIME_FLOAT
     | COMPTIME_INT
     | COMPUTE
     | COMPUTED
+    | CONCAT_KW
+    | 'concept'
+    | CONCLUSION
     | CONDITION
+    | CONFIDENCE
     | CONFIG
     | CONFIGURATION
     | CONFIGURE
@@ -189,20 +283,38 @@ contextualKeyword
     | CONSENT
     | CONSISTENCY
     | CONSTRAIN
+    | 'constrained'
     | CONSTRAINS
+    | CONSTRAINT
+    | CONSTRAINTS
+    | CONSUME_KW
     | CONSUME_ORDER
+    | CONTAINMENT
     | CONTAINS
+    | 'content_addressed'
     | CONTEXT
+    | CONTRACT
+    | 'contribution'
+    | 'contributor'
+    | CONTROL
     | CONTROLLED
+    | 'conversion'
     | CONVERT
     | COOPERATIVE
+    | COPYRIGHT
     | CORE
+    | COST
+    | COUNTERFACTUAL
+    | COUNT_KW
     | COVER
     | CO_DESIGN
     | CPU
     | CRITERION
     | CROSS
     | CROSSING
+    | 'cube'
+    | 'current'
+    | CUSTOM_KW
     | C_INT
     | C_LONG
     | C_LONG_DOUBLE
@@ -213,8 +325,12 @@ contextualKeyword
     | C_ULONG_LONG
     | C_USHORT
     | DATA
+    | DATASET
     | DEADLINE
     | DECIMAL
+    | DECISION
+    | DECISIONS
+    | DEDUCE
     | DEFAULT
     | DEFAULT_POLICY
     | DEFERRED
@@ -224,39 +340,78 @@ contextualKeyword
     | DELETE
     | DELIVERY
     | DENSE
+    | DENY
     | DEPENDENCY
     | DEPENDS
+    | 'depends_on'
+    | DEPLOY
     | DEPRECATED
     | DEPTH
+    | DERIVATION
+    | DERIVE
+    | 'derived'
+    | 'derived_from'
     | DESC
+    | DESCENDING_KW
     | DESCRIPTION
     | DESERIALIZE
+    | 'design'
     | DETERMINISM
+    | DETERMINISTIC
     | DEV
+    | DEVICE
+    | 'diagnose'
     | DIALECT
+    | DIFFERENCE_KW
+    | 'digest'
+    | 'direct'
     | DIRECTED
     | DISCLOSE
+    | DISCOVER
+    | 'disputed'
     | DISTANCE
+    | DISTINCT_KW
     | DISTRIBUTE
+    | DISTRIBUTED
     | DISTRIBUTED_BOUNDARY
+    | DISTRIBUTION
     | DO
+    | 'document'
+    | 'documentation'
     | DOMAIN
     | DOWNSTREAM
+    | DROP_KW
     | DUPLICATE_FIELDS
     | DURABILITY
     | DURATION
+    | DYNAMIC
+    | EAGER_KW
     | EDGE
+    | EFFECT
+    | EFFECTS
     | ELABORATES
     | ELASTIC
     | ELEMENT
+    | 'emit'
     | ENCODING
     | ENCRYPTION
+    | ENDPOINT
+    | ENDPOINTS
+    | ENERGY
+    | ENSURES
+    | ENTANGLE
     | ENTER
+    | 'entry'
+    | ENUMERATE_KW
     | ENVIRONMENT
+    | EPHEMERAL_KW
     | EPISODE
     | ERROR
+    | ESCALATE
     | EVAL
+    | EVALUATE
     | EVENT
+    | EVIDENCE
     | EVOLUTION
     | EVOLVE
     | EXACT
@@ -264,273 +419,522 @@ contextualKeyword
     | EXCEPTION
     | EXCHANGE
     | EXCLUDES
+    | 'execute'
     | EXECUTION
     | EXECUTION_POLICY
     | EXISTS
     | EXIT
     | EXPECT
+    | 'experiment'
+    | EXPLAIN
+    | EXPLANATION
+    | 'explicit_provenance'
     | EXPLORATION
     | EXPORT_SYMBOL
     | EXTEND
+    | EXTENDS
     | EXTENSION
+    | EXTERN
     | EXTERNAL
-    | F128
-    | F16
-    | F32
-    | F64
     | F80
     | FABRIC
+    | FACT
     | FACTOR
+    | FACTS
     | FAILURE
+    | FALLBACK
     | FAMILY
     | FAR
     | FAULT_TOLERANCE
     | FEATURE
+    | 'features'
+    | FEEDBACK
     | FETCH
+    | FIDELITY
     | FIELD
     | FIELD_POLICY
+    | FILTER
+    | FINAL
     | FIRST
+    | FLATTEN_KW
+    | FLAT_MAP_KW
     | FLOW
+    | FOLD_KW
+    | 'following'
+    | FORBID
     | FORBIDDEN
     | FORBIDS
+    | FOREIGN
     | FORK
     | FORMAT
     | FPGA
     | FRAMING
     | FREQUENCY
     | FRESHNESS
+    | FULL_KW
+    | 'funding'
     | FUTURE
     | GATE
+    | GATEWAY
+    | GENERATE
+    | GENERATED
+    | GENERATION
+    | GENERATIVE
     | GET
+    | GOAL
     | GPU
     | GRADIENT
     | GRAMMAR
     | GRANT
+    | GRAPH
+    | GRAPHICS
+    | GRAPHS
+    | GROUP
+    | 'grouping_sets'
+    | 'groups'
+    | GUARANTEE
     | GUARANTEES
+    | GUARD
+    | GUARDS
+    | HANDLE
     | HANDLE_CANCEL
+    | HARDWARE
     | HARDWARE_CONSTRAINT
     | HARDWARE_LITERAL
     | HARDWARE_PROPERTY
     | HAS
+    | 'hash'
     | HAS_CANCELLATION_CAPABILITY
+    | 'having'
+    | HDL
     | HELD
     | HETEROGENEOUS
+    | 'hidden'
     | HIERARCHY
+    | HINT
+    | HINTS
     | HOLD
-    | I128
-    | I16
-    | I32
-    | I64
-    | I8
+    | HOST
+    | 'human'
+    | HYBRID
     | ID
     | IDENTITY
     | IGNORED
     | IGNORE_CANCELLATION
     | IMMEDIATE
+    | IMMUTABLE
     | IMPLEMENT
     | IMPLEMENTATION
+    | IMPLEMENTS
     | INACTIVE
     | INCLUDE
     | INCLUDES
+    | 'incomplete'
     | INDEX
     | INDEXED
+    | INFER
+    | 'infrastructure'
     | INITIATION
+    | INLINE
+    | INNER_KW
+    | INOUT
+    | INPUT
+    | 'inputs'
+    | INSERT_KW
     | INSTANCE
     | INTEGRITY
     | INTENT
     | INTERCONNECT
+    | 'interfaces'
+    | INTERNAL
     | INTERRUPT
     | INTERSECT
+    | INTERSECTION_KW
+    | INTERVENTION
+    | INTO_KW
+    | INTROSPECT
+    | INVARIANT
+    | INVERSE
+    | 'invoke'
+    | IO
+    | IS
     | ISA
-    | ISIZE
     | ISSUER
     | IS_CANCELLED
     | ITERATE
+    | JOIN_KW
+    | JSON
     | JURISDICTION
     | KEY
     | KIND
+    | KNOWLEDGE
     | KNOWLEDGE_UNDER
     | KNOWLEDGE_USING
     | KNOWLEDGE_WITH
+    | 'labeling'
+    | 'labels'
     | LANES
+    | LANGUAGE
     | LAST
+    | LATENCY
     | LAYOUT
+    | LAZY_KW
+    | LEARN
+    | LEARNING
+    | LEFT_KW
+    | LEGAL
+    | LEN
     | LEVEL
     | LIFECYCLE
+    | 'like'
+    | LIKELIHOOD
     | LIMIT
     | LINE
     | LINEAGE
+    | LINEAR
     | LINK
     | LINKSECTION
     | LOAD
     | LOCALITY
     | LOCALPARAM
     | LOGIC
+    | LOGICAL
+    | 'lossless'
+    | MACRO
+    | 'maintenance'
+    | MAP
+    | 'matched'
+    | 'materialized'
+    | MATERIALIZE_KW
     | MAX
     | MAXIMIZE
     | MAXIMUM
+    | MEASURE
+    | MEASUREMENT
     | MEMBER
+    | MEMORY
     | MEMORY_ORDER
     | MERGE
+    | MESSAGE
+    | MESSAGES
     | METADATA
     | METHOD
+    | 'metric'
     | MID
     | MIGRATABLE
     | MIGRATE
     | MIN
+    | 'mine'
     | MINIMIZE
     | MINIMUM
+    | 'mining'
+    | 'missing'
     | MISSING_POLICY
     | MODE
+    | MODEL
     | MONOTONIC
-    | MOVE
+    | MTS
+    | MULTISET_KW
+    | MUTABLE_KW
+    | MUTATION
     | NAME
     | NAMESPACE
+    | NANO
     | NANO_ANNOTATION
+    | NATIVE
     | NATURAL
     | NEAR
     | NEGATIVE
     | NEGEDGE
+    | NEGOTIATE
     | NEGOTIATION
     | NET
+    | NETWORK
+    | NEURAL
+    | NEURAL_SYMBOLIC
+    | NEVER
     | NEVER_INLINE
+    | NLP
     | NOALIAS
+    | NODE
+    | NODES
     | NOINLINE
+    | NOISE
     | NONBLOCKING
     | NONCANCELLABLE
     | NONNULLABLE
     | NON_MIGRATABLE
+    | 'non_null'
+    | NON_REPLAYABLE_KW
     | NORETURN
     | NORMALIZE
+    | NOTICE
     | NOTIFY
     | NOT_CANCELLED
     | NO_WAIT
     | NULLABLE
     | NULLS
+    | 'nulls_first'
+    | 'nulls_last'
     | NULL_POLICY
+    | OBJECTIVE
     | OBLIGATE
     | OBLIGATION
     | OBLIGE
+    | OBSERVATION
+    | OBSERVE
     | OBSERVED
     | OF
+    | 'offset'
+    | OMNIVERSAL
     | ONE
     | ONE_SHOT
     | ON_CANCEL
     | ON_COMPLETE
+    | 'on_error'
+    | 'on_failure'
+    | ON_KW
+    | 'on_loss'
+    | 'opaque'
     | OPERATION
     | OPTIMIZE
+    | OPTION
     | OPTIONAL
     | OPT_IN
     | ORDER
+    | ORDERED_KW
     | ORDERING
     | ORIGIN
+    | 'original'
+    | 'originality'
+    | 'other'
     | OUT
     | OUTCOME
+    | OUTER_KW
+    | OUTPUT
+    | 'outputs'
     | OVER
+    | OVERRIDE
+    | 'owned'
     | PACK
+    | PACKAGE
     | PACKED
+    | PANIC
+    | PARALLEL
     | PARAMETER
     | PARAMETERIZED
     | PARAMETERS
     | PARAMETER_GROUP
     | PARENT
     | PARENTS
+    | PARITY
+    | PARTIAL
     | PARTICIPANTS
+    | PARTITION_KW
     | PASS
     | PATH
+    | PATTERN
+    | PATTERNS
+    | PAYMENT
+    | PERFORM
+    | PERFORMANCE
     | PERIOD
     | PERMISSION
+    | PERMIT
     | PERMITS
     | PERSIST
     | PERSISTENCE
+    | PERSISTENT_KW
     | PHASE
     | PHYSICAL
     | PIPELINE
+    | PI_KEYWORD
     | PLACE
+    | PLACEMENT_KW
+    | PLANNING
+    | POLICIES
+    | POLICY
+    | PORT
+    | PORTABILITY
     | PORTABLE
     | POSEDGE
     | POSITIVE
+    | POSTCONDITION
     | POSTPROCESS
+    | POWER
     | PRAGMA
+    | 'preceding'
     | PRECISION
+    | PRECONDITION
+    | PREDICT
+    | PREFER
+    | PREFERENCE
+    | PREFERENCES
     | PREFERRED
     | PREFERS
+    | PREMISE
+    | PREMISES
+    | 'preprocess'
     | PRESERVE
     | PRIMARY
     | PRINCIPAL
+    | PRINT
+    | PRINTLN
     | PRIORITY
     | PRIVACY
     | PRIVILEGE
+    | PROBABILISTIC
+    | PROBABILITY
+    | 'procedure'
     | PROCESS
     | PROCESSING
+    | PRODUCE_KW
+    | PROFILE
     | PROGRAM
+    | PROJECT_KW
+    | 'proof'
     | PROPAGATE
     | PROPAGATING
+    | PROPERTY
     | PROTECT_FROM_CANCELLATION
     | PROTOCOL
+    | PROVE
+    | PROVENANCE
     | PROVIDES
+    | PURE
     | PURPOSE
+    | QEC
     | QPU
+    | 'qualify'
+    | 'quality'
+    | QUANTITY
+    | QUANTUM
+    | QUANTUM_CLASSICAL
+    | 'quantum_data'
     | QUANTUM_DEVICE
     | QUANTUM_RESOURCE
+    | QUBIT
+    | 'qubits'
+    | QUERY
+    | QUOTE
     | RACE
+    | RANDOMNESS
+    | RANGE_KW
     | RC
     | READ
     | READONLY
     | READ_ONLY
     | READ_WRITE
+    | REALITY
     | REALIZE
+    | REASON
     | REASONING
+    | RECALL
     | RECEIVE
     | RECOMPILE
     | RECONSTRUCT
+    | RECORD
+    | RECOVER
     | RECOVERY
+    | 'recursive'
+    | REDUCE
     | REF
     | REFERENCE
     | REFINES
     | REFLECT
+    | REFLECTION
+    | REFLECTIVE
+    | 'refresh'
     | REGION
+    | REGISTER
+    | REINFORCEMENT
+    | REJECT
+    | RELATION
+    | RELATIONS
     | RELAXED
+    | RELEASE
     | RELEASED
     | RELEASE_ORDER
+    | RELIABILITY
     | REMAINING
+    | REMEMBER
+    | REMOVE_KW
     | RENAME
     | REPLACE
+    | REPLACEABLE_KW
     | REPLAY
+    | REPLAYABLE_KW
     | REPLICATE
     | REPLICATED
     | REPLICATION
+    | 'representability'
+    | 'reproduced'
+    | 'reproducibility'
+    | REPRODUCIBLE
     | REQUEST
     | REQUESTED
     | REQUIRE
     | REQUIRED
+    | REQUIREMENT
+    | REQUIREMENTS
+    | REQUIRES
     | REQUIRE_CANCELLATION
+    | 'research'
+    | RESERVE
+    | RESET
+    | RESET_SIGNAL
+    | RESILIENCE
+    | RESILIENT
+    | RESOURCE
+    | RESOURCES
     | RESOURCE_BOUNDARY
     | RESOURCE_GROUP
     | RESOURCE_VECTOR
     | RESPONSE
     | RESTORE
+    | RESULT
+    | 'result'
+    | 'results'
     | RESUME
     | RETAIN
     | RETENTION
+    | RETRACT
     | RETRIEVE
+    | RETRY
     | RETURNING
     | REUSABLE
+    | REVERSE_KW
+    | 'review'
     | REVISION
     | REVOKE
     | REWIND
+    | RIGHT_KW
     | ROLE
     | ROLLBACK
+    | 'rollup'
     | ROOT
+    | ROW
+    | ROWS
+    | 'run'
     | RUNTIME
     | SAFE
     | SAMPLE
+    | SANDBOX
+    | SASA
+    | SCALABILITY
     | SCALAR
+    | SCAN_KW
     | SCHEDULE
+    | SCHEMA
+    | SCHEMAS
     | SCHEMA_VERSION
     | SCOPE
+    | 'scoped'
     | SCOPE_POLICY
+    | SEALED
     | SECURITY
+    | 'seed'
+    | SELECT
     | SELECTION
     | SELECT_CANDIDATE
     | SELECT_CAPABILITY
@@ -549,6 +953,7 @@ contextualKeyword
     | SELECT_RESOURCE
     | SELECT_SPECIALIZE
     | SELECT_TARGET
+    | SEMI_KW
     | SEND
     | SENSITIVE
     | SENTINEL
@@ -557,15 +962,31 @@ contextualKeyword
     | SEQUENTIAL
     | SERIALIZATION
     | SERIALIZE
+    | SERVICE
+    | SERVICES
+    | SESSION_KW
     | SETUP
+    | SET_KW
     | SHARED
+    | SIGMA_KEYWORD
+    | SIGNAL
     | SIGNAL_GROUP
+    | 'signature'
+    | SIMULATE
+    | SIMULATION
     | SINK
     | SIZE
+    | SIZEOF
+    | SLIDING_KW
     | SNAPSHOT
+    | SOME
+    | SORT_KW
+    | SOURCE
+    | SOVEREIGNTY
     | SPARSE
     | SPECIALIZATION
     | SPECIALIZE
+    | 'split'
     | STABILITY
     | STABLE
     | STAGE
@@ -576,68 +997,130 @@ contextualKeyword
     | STORAGE
     | STORE
     | STRATEGY
+    | STREAM
     | STREAMING
+    | STREAMS
     | SUBJECT
+    | SUBMIT
+    | 'subscribe'
     | SUBSTITUTE
     | SUBTRACT
+    | 'superseded'
+    | 'supersedes'
     | SUPPORTED
     | SUPPORTS
+    | SURFACE
     | SWEEP
+    | 'symbol'
+    | SYMBOLIC
+    | SYNC
     | SYNCHRONIZATION
     | SYNCHRONIZATION_STATE
     | SYNCHRONIZE
     | SYNCHRONIZED
+    | SYNTAX
     | SYNTHESIS
+    | SYNTHESIZE
+    | 'synthetic'
+    | 'syscall'
+    | SYSTEM
+    | TABLE
+    | TABLES
+    | TAILOR
+    | TAKE_KW
+    | TARGET
+    | TARGETS
     | TARGET_AND
     | TARGET_MINUS
     | TARGET_OR
+    | 'task'
+    | 'temporal'
+    | 'temporary'
+    | 'tensor_data'
     | TERMINATE
     | TEST
     | THEN
     | THERMAL
     | THREAD
+    | 'through'
+    | THROUGHPUT
     | TIME
     | TIMELINE
     | TIMEOUT
+    | TIMING
     | TOLERANCE
     | TOOLCHAIN
     | TOPOLOGY
+    | TO_KW
+    | TRACE
+    | 'traceability'
+    | 'traceable'
+    | TRAIN
     | TRANSACTIONAL
+    | TRANSFER
+    | TRANSFORMED
+    | TRANSFORM_KW
     | TRANSIENT
     | TRANSITION
+    | 'transitive'
+    | 'truncate'
+    | TRUST
+    | TUMBLING_KW
     | TYPEOF
-    | U128
-    | U16
-    | U32
-    | U64
-    | U8
     | UNBOUNDED
+    | UNCERTAIN
+    | UNCERTAINTY
     | UNDIRECTED
+    | UNION
+    | UNIQUE_KW
     | UNIT
     | UNKNOWN
     | UNKNOWN_FIELDS
     | UNLESS
+    | UNORDERED_KW
     | UNQUOTE
+    | UNSAFE
+    | 'unsubscribe'
     | UNTIL
+    | 'unverified'
+    | UPDATE
     | UPSERT
     | UPSTREAM
     | USES
     | USINGNAMESPACE
-    | USIZE
+    | USING_KW
+    | VALIDATE
     | VALIDATION
     | VALIDITY
     | VALUE
+    | 'values'
     | VECTOR
     | VECTORIZED
     | VENDOR
+    | 'verifiable_evidence'
+    | 'verification'
+    | VERIFIED
+    | VERIFY
+    | VERSIONED_KW
+    | VERSIONING
+    | VERSION_KW
+    | VIDEO
+    | VIRTUAL
     | VIRTUALIZATION
+    | VOLATILE
     | WAIT
     | WAITING
     | WAIT_UNTIL
     | WATERMARK
     | WEIGHT
     | WIDTH
+    | WINDOW_KW
     | WIRE
+    | WISDOM
+    | WITH
     | WITHIN
     | WRAP
+    | XML
+    | ZAMANI
+    | ZIP_KW
     ;

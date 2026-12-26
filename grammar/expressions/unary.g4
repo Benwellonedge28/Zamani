@@ -800,6 +800,7 @@ unaryOperator
     : PLUS
     | MINUS
     | NOT
+    | BANG
     | TILDE
     | AMPERSAND
     | STAR

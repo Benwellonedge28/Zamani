@@ -512,13 +512,9 @@ qualifiedName
  * ---------------------------------------------------------------------------
  */
 
-moduleDeclaration
-    : MODULE qualifiedName moduleBody?
-    ;
+/* moduleDeclaration is owned by modules/modules.g4 (visibility, `module a;` and bodies); a copy here hid it. */
 
-moduleBody
-    : LBRACE sourceItem* RBRACE
-    ;
+/* moduleBody is owned by modules/modules.g4. */
 
 importDeclaration
     : IMPORT importTarget importSource? SEMICOLON?

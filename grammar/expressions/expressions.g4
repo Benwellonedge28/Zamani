@@ -428,6 +428,9 @@ conditionalExpression
 rangeExpression
     : logicalOrExpression ( rangeOperator logicalOrExpression? )?
     | rangeOperator logicalOrExpression?
+    /* `0..10`: the lexer keeps the integer and operator together
+       (INTEGER_RANGE_START, lexer/numeric-literals.g4). */
+    | INTEGER_RANGE_START logicalOrExpression?
     ;
 
 
@@ -645,8 +648,10 @@ multiplicativeOperator
  *
  * This composition root does not duplicate those rules.
  */
+/* `value as i64` converts to a type; it binds tighter than `*`
+   (classical.zm: `total + squared + factorial_value as i64`). */
 prefixExpression
-    : unaryExpression
+    : unaryExpression ( AS typeExpression )*
     ;
 
 
@@ -688,6 +693,7 @@ prefixExpression
  */
 primaryExpression
     : literalExpression
+    | structLiteralExpression
     | identifierExpression
     | qualifiedNameExpression
     | parenthesizedExpression
@@ -711,6 +717,33 @@ primaryExpression
     | superExpression
     /* policyExpression (core/policies.g4) is a plain expression; as a
        primary alternative it made the expression grammar left-recursive. */
+    ;
+
+
+/*
+ * ============================================================================
+ * 18b. STRUCT LITERAL
+ * ============================================================================
+ *
+ * Builds a value of a named struct type, as in the classical conformance
+ * fixture (src/frontend/parser/tests/fixtures/classical.zm):
+ *
+ *     Point { x: 0, y: 0 }
+ *
+ * Every field is written `name: value`, so a condition followed by a block,
+ * such as `while current < end { total = total + 1; }`, never reads as a
+ * struct literal.
+ */
+structLiteralExpression
+    : qualifiedName LBRACE structFieldInitList? RBRACE
+    ;
+
+structFieldInitList
+    : structFieldInit ( COMMA structFieldInit )* COMMA?
+    ;
+
+structFieldInit
+    : identifier COLON expression
     ;
 
 

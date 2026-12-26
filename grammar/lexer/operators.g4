@@ -386,7 +386,9 @@ GREATER
 // file cannot accidentally define EXCLAMATION again.
 // -----------------------------------------------------------------------------
 
-NOT
+/* Named BANG: the keyword grammar's NOT ('not') is imported first and would
+   otherwise hide this rule, leaving `!` with no token of its own. */
+BANG
     : '!'
     ;
 

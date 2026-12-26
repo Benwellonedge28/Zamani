@@ -157,7 +157,7 @@ variableDeclaration
  * Those would violate the target-independent language boundary.
  */
 variableBindingKind
-    : LET
+    : LET MUT?
     | VAR
     ;
 
