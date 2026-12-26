@@ -366,8 +366,12 @@ impl std::error::Error for InvariantError {}
 /// - foreign AST importers.
 ///
 /// It does not allocate, mutate, traverse, or resolve anything.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a node identity is invalid.
 #[inline]
-pub fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
+pub const fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
     //
     // NodeId::new() rejects zero, while a constructed NodeId cannot normally
     // contain zero. Keeping the check expressed through the canonical accessor
@@ -386,7 +390,7 @@ pub fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
 /// have an error-reporting policy.
 #[inline]
 #[must_use]
-pub fn is_valid_node_id(id: NodeId) -> bool {
+pub const fn is_valid_node_id(id: NodeId) -> bool {
     id.get() != 0
 }
 
@@ -402,6 +406,10 @@ pub fn is_valid_node_id(id: NodeId) -> bool {
 ///
 /// It prevents an incorrect provider from silently associating the wrong node
 /// with a requested identity.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: the storage/provider returned a node whose identity differs from the identity requested by the caller.
 #[inline]
 pub fn validate_node_identity(requested: NodeId, node: &Node) -> Result<(), InvariantError> {
     validate_node_id(requested)?;
@@ -452,6 +460,10 @@ pub fn validate_node_identity(requested: NodeId, node: &Node) -> Result<(), Inva
 /// source offsets independently of the source infrastructure.
 ///
 /// That prevents multiple incompatible definitions of source-range validity.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 pub fn validate_node(node: &Node) -> Result<(), InvariantError> {
     validate_node_id(node.id())?;
     validate_node_kind(node.id(), node.kind())?;
@@ -484,6 +496,10 @@ pub fn validate_node(node: &Node) -> Result<(), InvariantError> {
 /// representable.
 ///
 /// This distinction is essential for future computational domains.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: an extension kind violates the structural extension contract; a node's kind cannot be accepted by the AST structural boundary.
 pub fn validate_node_kind(node: NodeId, kind: &NodeKind) -> Result<(), InvariantError> {
     validate_node_id(node)?;
 
@@ -546,6 +562,10 @@ pub fn validate_node_kind(node: NodeId, kind: &NodeKind) -> Result<(), Invariant
 ///
 /// Missing-child validation requires an AST provider and is exposed separately
 /// by [`validate_child_reference`].
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a child reference points to the same node as its parent.
 #[inline]
 pub fn validate_child_identity(parent: NodeId, child: NodeId) -> Result<(), InvariantError> {
     validate_node_id(parent)?;
@@ -579,6 +599,10 @@ pub fn validate_child_identity(parent: NodeId, child: NodeId) -> Result<(), Inva
 /// ```ignore
 /// validate_child_reference(parent, child, |id| store.node(id))?;
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a child reference does not resolve in the supplied AST storage.
 pub fn validate_child_reference<'a, F>(
     parent: NodeId,
     child: NodeId,
@@ -606,6 +630,10 @@ where
 /// child and want to avoid resolving it a second time.
 ///
 /// No traversal is performed.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_resolved_child(parent: NodeId, child: &Node) -> Result<(), InvariantError> {
     validate_child_identity(parent, child.id())?;
@@ -634,6 +662,10 @@ pub fn validate_resolved_child(parent: NodeId, child: &Node) -> Result<(), Invar
 /// - intentionally shared DAG structure.
 ///
 /// Cycles are likewise owned by the canonical iterative walker.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 pub fn validate_child_identities<I>(parent: NodeId, children: I) -> Result<(), InvariantError>
 where
     I: IntoIterator<Item = NodeId>,
@@ -665,6 +697,10 @@ where
 /// It does not recursively inspect descendants.
 ///
 /// Recursion/cycle/revisit policy remains owned by traversal.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 pub fn validate_resolved_children<'a, I>(parent: NodeId, children: I) -> Result<(), InvariantError>
 where
     I: IntoIterator<Item = &'a Node>,
@@ -694,6 +730,10 @@ where
 ///
 /// Root-kind policy belongs to the program-level structural validator, not to
 /// this low-level invariant module.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_root(node: &Node) -> Result<(), InvariantError> {
     validate_node(node)

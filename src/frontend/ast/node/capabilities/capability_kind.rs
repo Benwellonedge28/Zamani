@@ -20,11 +20,13 @@
 //!
 //! This separation is essential for POCO-REAF:
 //!
-//!     Program Once
-//!     Compile Once
-//!     Run Everywhere
-//!     Anywhere
-//!     Forever
+//! ```text
+//! Program Once
+//! Compile Once
+//! Run Everywhere
+//! Anywhere
+//! Forever
+//! ```
 //!
 //! The AST describes programmer intent. Capability resolution, resource
 //! discovery, backend selection, mapping, routing, scheduling, calibration,
@@ -213,6 +215,10 @@ impl CapabilityKind {
     ///
     /// Extension-specific names should be handled by the extension registry
     /// rather than by adding arbitrary strings to this parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityKindParseError`] in these cases: the supplied kind name is not a core capability kind.
     pub fn parse(value: &str) -> Result<Self, CapabilityKindParseError> {
         match value {
             "requirement" => Ok(Self::Requirement),

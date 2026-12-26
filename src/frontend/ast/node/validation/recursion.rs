@@ -102,14 +102,16 @@
 //! A deeply nested AST is not necessarily cyclic.
 //!
 //! ```text
-//! A → B → C → D → E → ...\n//! ```
+//! A → B → C → D → E → ...
+//! ```
 //!
 //! is finite even when it is extremely deep.
 //!
 //! A cycle is different:
 //!
 //! ```text
-//! A → B → C → A\n//! ```
+//! A → B → C → A
+//! ```
 //!
 //! A cycle is structurally invalid for the native source AST because it does
 //! not represent a finite source tree.
@@ -207,7 +209,8 @@
 //! Therefore:
 //!
 //! ```text
-//! AST depth ≠ Rust call-stack depth\n//! ```
+//! AST depth ≠ Rust call-stack depth
+//! ```
 //!
 //! This distinction is essential for very deeply nested source programs.
 //!
@@ -338,7 +341,7 @@ use core::convert::Infallible;
 
 use super::super::node_id::NodeId;
 use super::super::traversal::walk::{
-    walk_with_config, AstWalkProvider, WalkConfig, WalkError, WalkResult, WalkStatistics,
+    walk_with_config, AstWalkProvider, WalkConfig, WalkError, WalkStatistics,
 };
 use super::super::visitors::visitor::NoopVisitor;
 
@@ -531,39 +534,39 @@ impl<PE> RecursionValidationError<PE> {
     /// Returns `true` when validation failed because a structural cycle was
     /// detected.
     #[must_use]
-    pub fn is_cycle(&self) -> bool {
+    pub const fn is_cycle(&self) -> bool {
         matches!(self, Self::Walk(WalkError::CycleDetected { .. }))
     }
 
     /// Returns `true` when validation failed because a completed node was
     /// revisited while tree semantics were required.
     #[must_use]
-    pub fn is_revisit(&self) -> bool {
+    pub const fn is_revisit(&self) -> bool {
         matches!(self, Self::Walk(WalkError::RevisitedNode { .. }))
     }
 
     /// Returns `true` when the configured operational depth budget was
     /// exceeded.
     #[must_use]
-    pub fn is_depth_limit_exceeded(&self) -> bool {
+    pub const fn is_depth_limit_exceeded(&self) -> bool {
         matches!(self, Self::Walk(WalkError::DepthLimitExceeded { .. }))
     }
 
     /// Returns `true` when the configured node budget was exceeded.
     #[must_use]
-    pub fn is_node_limit_exceeded(&self) -> bool {
+    pub const fn is_node_limit_exceeded(&self) -> bool {
         matches!(self, Self::Walk(WalkError::NodeLimitExceeded { .. }))
     }
 
     /// Returns `true` when the configured edge budget was exceeded.
     #[must_use]
-    pub fn is_edge_limit_exceeded(&self) -> bool {
+    pub const fn is_edge_limit_exceeded(&self) -> bool {
         matches!(self, Self::Walk(WalkError::EdgeLimitExceeded { .. }))
     }
 
     /// Returns `true` when validation was cancelled.
     #[must_use]
-    pub fn is_cancelled(&self) -> bool {
+    pub const fn is_cancelled(&self) -> bool {
         matches!(self, Self::Walk(WalkError::Cancelled))
     }
 }
@@ -592,6 +595,10 @@ impl<PE> RecursionValidationError<PE> {
 /// inspected edges, subject to the storage/provider implementation.
 ///
 /// No recursive Rust call stack is used by the walker.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] when a structural invariant does not hold.
 pub fn validate<P>(
     provider: &P,
     root: NodeId,
@@ -609,6 +616,10 @@ where
 ///
 /// The provider remains responsible for canonical node storage and child
 /// relationships.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] in these cases: the requested root does not exist; the canonical walker reported a structural failure.
 pub fn validate_with_policy<P>(
     provider: &P,
     root: NodeId,
@@ -639,6 +650,10 @@ where
 ///
 /// Prefer [`validate_with_policy`] when only recursion/depth behavior needs to
 /// be configured.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] in these cases: the requested root does not exist; the canonical walker reported a structural failure.
 pub fn validate_with_walk_config<P>(
     provider: &P,
     root: NodeId,

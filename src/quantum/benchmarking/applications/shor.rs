@@ -206,7 +206,8 @@
 //! A candidate fraction is obtained from:
 //!
 //! ```text
-//! y / 2^t ≈ k / r\n//! ```
+//! y / 2^t ≈ k / r
+//! ```
 //!
 //! Continued fractions recover candidate denominators. Every candidate must
 //! then be validated directly against modular exponentiation before being

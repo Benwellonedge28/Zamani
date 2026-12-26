@@ -398,7 +398,7 @@ impl ValidationLocation {
 
     /// Creates a span-only location.
     #[must_use]
-    pub const fn span(span: Span) -> Self {
+    pub const fn at_span(span: Span) -> Self {
         Self {
             node_id: None,
             span: Some(span),
@@ -437,13 +437,13 @@ impl fmt::Display for ValidationLocation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.node_id, self.span) {
             (Some(node), Some(span)) => {
-                write!(formatter, "node {} at {}", node, span)
+                write!(formatter, "node {node} at {span}")
             }
             (Some(node), None) => {
-                write!(formatter, "node {}", node)
+                write!(formatter, "node {node}")
             }
             (None, Some(span)) => {
-                write!(formatter, "at {}", span)
+                write!(formatter, "at {span}")
             }
             (None, None) => Ok(()),
         }
@@ -520,7 +520,7 @@ impl ValidationError {
             ValidationErrorKind::SourceRange,
             code,
             message,
-            ValidationLocation::span(span),
+            ValidationLocation::at_span(span),
         )
     }
 
@@ -626,7 +626,7 @@ impl fmt::Display for ValidationError {
 
         if let Some(location) = self.location {
             if !location.is_empty() {
-                write!(formatter, " ({})", location)?;
+                write!(formatter, " ({location})")?;
             }
         }
 
@@ -654,7 +654,7 @@ impl ValidationErrors {
 
     /// Creates a collection from an existing ordered vector.
     #[must_use]
-    pub fn from_vec(errors: Vec<ValidationError>) -> Self {
+    pub const fn from_vec(errors: Vec<ValidationError>) -> Self {
         Self { errors }
     }
 
@@ -674,13 +674,13 @@ impl ValidationErrors {
 
     /// Returns the number of errors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.errors.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 

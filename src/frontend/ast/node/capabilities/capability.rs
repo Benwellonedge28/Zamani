@@ -430,7 +430,9 @@ pub const CAPABILITY_KIND_NAME: &str = "zamani:capability";
 ///
 /// Capability identity and capability version are separate so that a capability
 /// can evolve without changing its semantic identity.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
+)]
 pub struct CapabilityVersion {
     major: u64,
     minor: u64,
@@ -438,6 +440,30 @@ pub struct CapabilityVersion {
 }
 
 impl CapabilityVersion {
+    /// Compares two versions by major, then minor, then patch.
+    ///
+    /// This is the same order as `Ord`, usable in `const` contexts.
+    #[must_use]
+    pub const fn compare(self, other: Self) -> core::cmp::Ordering {
+        const fn part(left: u64, right: u64) -> core::cmp::Ordering {
+            if left < right {
+                core::cmp::Ordering::Less
+            } else if left > right {
+                core::cmp::Ordering::Greater
+            } else {
+                core::cmp::Ordering::Equal
+            }
+        }
+
+        match part(self.major, other.major) {
+            core::cmp::Ordering::Equal => match part(self.minor, other.minor) {
+                core::cmp::Ordering::Equal => part(self.patch, other.patch),
+                ordering => ordering,
+            },
+            ordering => ordering,
+        }
+    }
+
     /// Creates a semantic capability version.
     #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
@@ -476,9 +502,12 @@ impl fmt::Display for CapabilityVersion {
 /// Source-level constraint on a capability version.
 ///
 /// This is intentionally independent of target capability negotiation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default,
+)]
 pub enum CapabilityVersionConstraint {
     /// Any implementation version is acceptable.
+    #[default]
     Any,
 
     /// The implementation must have exactly this version.
@@ -511,7 +540,7 @@ impl CapabilityVersionConstraint {
         minimum: CapabilityVersion,
         maximum: CapabilityVersion,
     ) -> Result<Self, CapabilityError> {
-        if minimum > maximum {
+        if minimum.compare(maximum).is_gt() {
             return Err(CapabilityError::InvalidVersionRange);
         }
 
@@ -523,17 +552,13 @@ impl CapabilityVersionConstraint {
     pub const fn matches(self, version: CapabilityVersion) -> bool {
         match self {
             Self::Any => true,
-            Self::Exact(required) => version == required,
-            Self::AtLeast(required) => version >= required,
-            Self::AtMost(required) => version <= required,
-            Self::Between { minimum, maximum } => version >= minimum && version <= maximum,
+            Self::Exact(required) => version.compare(required).is_eq(),
+            Self::AtLeast(required) => version.compare(required).is_ge(),
+            Self::AtMost(required) => version.compare(required).is_le(),
+            Self::Between { minimum, maximum } => {
+                version.compare(minimum).is_ge() && version.compare(maximum).is_le()
+            }
         }
-    }
-}
-
-impl Default for CapabilityVersionConstraint {
-    fn default() -> Self {
-        Self::Any
     }
 }
 
@@ -578,8 +603,7 @@ impl fmt::Display for CapabilityError {
             Self::ControlCharacter { component } => {
                 write!(
                     formatter,
-                    "capability {} contains a control character",
-                    component
+                    "capability {component} contains a control character"
                 )
             }
             Self::InvalidVersionRange => {
@@ -591,8 +615,7 @@ impl fmt::Display for CapabilityError {
             Self::InvalidNodeKind { actual } => {
                 write!(
                     formatter,
-                    "capability AST node has invalid node kind: {}",
-                    actual
+                    "capability AST node has invalid node kind: {actual}"
                 )
             }
         }
@@ -661,6 +684,10 @@ impl Capability {
     ///
     /// It performs only local source-level validation. It does not determine
     /// whether the capability exists or whether any target provides it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn new(
         id: NodeId,
         span: Span,
@@ -679,6 +706,10 @@ impl Capability {
     }
 
     /// Creates a capability with an explicit version constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn with_version(
         id: NodeId,
         span: Span,
@@ -705,6 +736,10 @@ impl Capability {
     }
 
     /// Creates a capability with default metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -716,6 +751,10 @@ impl Capability {
 
     /// Creates a capability with default metadata and an explicit version
     /// constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn without_metadata_with_version(
         id: NodeId,
         span: Span,
@@ -733,6 +772,10 @@ impl Capability {
     ///
     /// Unlike [`Self::new`], it does not silently rewrite the supplied node's
     /// classification. Structural validation reports a mismatched kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn from_node(
         node: Node,
         namespace: impl Into<String>,
@@ -743,6 +786,10 @@ impl Capability {
 
     /// Creates a capability from an existing node and explicit version
     /// constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn from_node_with_version(
         node: Node,
         namespace: impl Into<String>,
@@ -812,7 +859,7 @@ impl Capability {
     /// This is informational only and does not impose a language-level limit.
     #[must_use]
     #[inline]
-    pub fn namespace_byte_len(&self) -> usize {
+    pub const fn namespace_byte_len(&self) -> usize {
         self.namespace.len()
     }
 
@@ -821,7 +868,7 @@ impl Capability {
     /// This is informational only and does not impose a language-level limit.
     #[must_use]
     #[inline]
-    pub fn name_byte_len(&self) -> usize {
+    pub const fn name_byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -845,7 +892,6 @@ impl Capability {
     /// Returns an empty iterator over child AST node IDs.
     ///
     /// This is intentionally allocation-free.
-    #[must_use]
     #[inline]
     pub fn child_node_ids(&self) -> std::slice::Iter<'_, NodeId> {
         static CHILDREN: [NodeId; 0] = [];
@@ -856,6 +902,10 @@ impl Capability {
     ///
     /// This function intentionally does not perform semantic capability
     /// resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] in these cases: the node has an unexpected AST node kind.
     pub fn validate_structure(&self) -> Result<(), CapabilityError> {
         match self.node.kind().as_core() {
             Some(CoreNodeKind::Capability) => {}
@@ -878,7 +928,7 @@ impl Capability {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -887,7 +937,7 @@ impl Capability {
     /// Structural transformations remain responsible for preserving the
     /// node-kind invariant.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -897,7 +947,10 @@ impl Capability {
     ///
     /// This is a source-level transformation and does not perform target
     /// capability negotiation.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn replace_version_constraint(
         &mut self,
         version: CapabilityVersionConstraint,
@@ -912,6 +965,10 @@ impl Capability {
     /// Replaces the namespace.
     ///
     /// The replacement is validated before the AST is modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn replace_namespace(
         &mut self,
         namespace: impl Into<String>,
@@ -926,6 +983,10 @@ impl Capability {
     /// Replaces the capability name.
     ///
     /// The replacement is validated before the AST is modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when a structural invariant does not hold.
     pub fn replace_name(&mut self, name: impl Into<String>) -> Result<String, CapabilityError> {
         let name = name.into();
 
@@ -1017,14 +1078,13 @@ fn validate_version_constraint(
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn capability() -> Capability {
-        Capability::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            "zamani.quantum",
-            "dynamic_control",
-        )
-        .expect("valid capability")
+        Capability::without_metadata(nid(1), Span::default(), "zamani.quantum", "dynamic_control")
+            .expect("valid capability")
     }
 
     #[test]
@@ -1058,7 +1118,7 @@ mod tests {
     fn ast_node_identity_is_preserved() {
         let capability = capability();
 
-        assert_eq!(capability.id(), NodeId::new(1));
+        assert_eq!(capability.id(), nid(1));
 
         assert_eq!(
             capability.node().kind().as_core(),
@@ -1068,16 +1128,14 @@ mod tests {
 
     #[test]
     fn rejects_empty_namespace() {
-        let result =
-            Capability::without_metadata(NodeId::new(1), Span::default(), "", "dynamic_control");
+        let result = Capability::without_metadata(nid(1), Span::default(), "", "dynamic_control");
 
         assert_eq!(result, Err(CapabilityError::EmptyNamespace));
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result =
-            Capability::without_metadata(NodeId::new(1), Span::default(), "zamani.quantum", "");
+        let result = Capability::without_metadata(nid(1), Span::default(), "zamani.quantum", "");
 
         assert_eq!(result, Err(CapabilityError::EmptyName));
     }
@@ -1085,7 +1143,7 @@ mod tests {
     #[test]
     fn rejects_control_characters() {
         let result = Capability::without_metadata(
-            NodeId::new(1),
+            nid(1),
             Span::default(),
             "zamani\nquantum",
             "dynamic_control",
@@ -1102,7 +1160,7 @@ mod tests {
     #[test]
     fn supports_unicode_capability_names() {
         let capability =
-            Capability::without_metadata(NodeId::new(1), Span::default(), "future.计算", "能力")
+            Capability::without_metadata(nid(1), Span::default(), "future.计算", "能力")
                 .expect("unicode capability should be representable");
 
         assert_eq!(capability.qualified_name(), "future.计算.能力");
@@ -1113,7 +1171,7 @@ mod tests {
         let version = CapabilityVersion::new(2, 4, 1);
 
         let capability = Capability::without_metadata_with_version(
-            NodeId::new(1),
+            nid(1),
             Span::default(),
             "zamani.quantum",
             "dynamic_control",
@@ -1218,7 +1276,7 @@ mod tests {
     #[test]
     fn display_is_source_level() {
         let capability = Capability::without_metadata_with_version(
-            NodeId::new(1),
+            nid(1),
             Span::default(),
             "zamani.quantum",
             "dynamic_control",
@@ -1243,5 +1301,28 @@ mod tests {
 
         // The source representation contains no device, topology, qubit,
         // backend, vendor, scheduler or physical-resource identity.
+    }
+
+    #[test]
+    fn const_comparison_agrees_with_ord() {
+        let versions = [
+            CapabilityVersion::new(1, 9, 9),
+            CapabilityVersion::new(1, 10, 0),
+            CapabilityVersion::new(2, 0, 0),
+            CapabilityVersion::new(1, 10, 0),
+        ];
+
+        for left in versions {
+            for right in versions {
+                assert_eq!(left.compare(right), left.cmp(&right));
+            }
+        }
+
+        let range =
+            CapabilityVersionConstraint::between(versions[0], versions[2]).expect("ordered range");
+
+        assert!(range.matches(versions[1]));
+        assert!(!range.matches(CapabilityVersion::new(2, 0, 1)));
+        assert!(CapabilityVersionConstraint::between(versions[2], versions[0]).is_err());
     }
 }

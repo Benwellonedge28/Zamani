@@ -17,11 +17,13 @@
 //!
 //! Zamani follows:
 //!
-//!     Program Once
-//!     Compile Once
-//!     Run Everywhere
-//!     Anywhere
-//!     Forever
+//! ```text
+//! Program Once
+//! Compile Once
+//! Run Everywhere
+//! Anywhere
+//! Forever
+//! ```
 //!
 //! Consequently, annotations must not encode assumptions such as:
 //!
@@ -109,6 +111,10 @@ impl CapabilityAnnotation {
     /// Creates an annotation without a value.
     ///
     /// This is appropriate for marker-style annotations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -120,6 +126,10 @@ impl CapabilityAnnotation {
     }
 
     /// Creates an annotation with a source-preserved value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn with_value(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -133,7 +143,7 @@ impl CapabilityAnnotation {
 
     /// Creates an annotation from an already validated identity.
     #[must_use]
-    pub fn from_identity(identity: AnnotationIdentity) -> Self {
+    pub const fn from_identity(identity: AnnotationIdentity) -> Self {
         Self {
             identity,
             value: None,
@@ -142,13 +152,13 @@ impl CapabilityAnnotation {
 
     /// Creates an annotation from an identity and validated value.
     #[must_use]
-    pub fn from_parts(identity: AnnotationIdentity, value: Option<AnnotationValue>) -> Self {
+    pub const fn from_parts(identity: AnnotationIdentity, value: Option<AnnotationValue>) -> Self {
         Self { identity, value }
     }
 
     /// Returns the annotation identity.
     #[must_use]
-    pub fn identity(&self) -> &AnnotationIdentity {
+    pub const fn identity(&self) -> &AnnotationIdentity {
         &self.identity
     }
 
@@ -166,7 +176,7 @@ impl CapabilityAnnotation {
 
     /// Returns the optional source-level value.
     #[must_use]
-    pub fn value(&self) -> Option<&AnnotationValue> {
+    pub const fn value(&self) -> Option<&AnnotationValue> {
         self.value.as_ref()
     }
 
@@ -178,13 +188,13 @@ impl CapabilityAnnotation {
 
     /// Returns whether the annotation is a marker annotation.
     #[must_use]
-    pub fn is_marker(&self) -> bool {
+    pub const fn is_marker(&self) -> bool {
         self.value.is_none()
     }
 
     /// Returns whether the annotation has a value.
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -192,7 +202,9 @@ impl CapabilityAnnotation {
     ///
     /// The qualified form is:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     ///
     /// No semantic normalization is performed. The exact namespace and name
     /// supplied by the source are preserved.
@@ -211,6 +223,10 @@ impl CapabilityAnnotation {
     }
 
     /// Validates the complete annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
         self.identity.validate()?;
 
@@ -235,6 +251,10 @@ pub struct AnnotationIdentity {
 
 impl AnnotationIdentity {
     /// Creates and validates an annotation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -262,7 +282,7 @@ impl AnnotationIdentity {
 
     /// Returns whether the namespace is non-empty.
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -270,7 +290,9 @@ impl AnnotationIdentity {
     ///
     /// The representation is deliberately simple and deterministic:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     #[must_use]
     pub fn qualified_name(&self) -> String {
         format!("{}::{}", self.namespace, self.name)
@@ -281,6 +303,10 @@ impl AnnotationIdentity {
     /// This layer intentionally performs only structural validation.
     /// Language-specific identifier rules belong to the parser/semantic
     /// layer because extensions may have different identifier grammars.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
         validate_component(&self.namespace, AnnotationComponent::Namespace)?;
 
@@ -302,6 +328,10 @@ pub struct AnnotationValue(String);
 
 impl AnnotationValue {
     /// Creates a validated annotation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(value: String) -> Result<Self, CapabilityAnnotationError> {
         let annotation_value = Self(value);
         annotation_value.validate()?;
@@ -322,7 +352,7 @@ impl AnnotationValue {
 
     /// Returns whether the value is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
@@ -331,6 +361,10 @@ impl AnnotationValue {
     /// Empty values are rejected because a marker annotation should use
     /// `None`, while a value-bearing annotation should contain actual source
     /// data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] in these cases: an annotation value was explicitly supplied but empty; a namespace/name/value contained a control character.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
         if self.0.is_empty() {
             return Err(CapabilityAnnotationError::EmptyValue);
@@ -453,7 +487,9 @@ impl FromStr for AnnotationIdentity {
 
     /// Parses an identity in:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     ///
     /// Only the structural split is performed here. Semantic interpretation
     /// of namespaces belongs to the extension/capability registry.
@@ -628,7 +664,7 @@ mod tests {
 
     #[test]
     fn annotations_are_orderable_for_deterministic_collections() {
-        let mut annotations = vec![
+        let mut annotations = [
             CapabilityAnnotation::new("z", "one").expect("valid annotation"),
             CapabilityAnnotation::new("a", "two").expect("valid annotation"),
             CapabilityAnnotation::new("m", "three").expect("valid annotation"),

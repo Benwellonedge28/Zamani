@@ -265,6 +265,10 @@ pub trait SourceRangeProvider {
     /// Returns the byte length of the identified source unit.
     ///
     /// The returned value is the length in bytes, not characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the requested data.
     fn byte_len(&self, source: super::super::source::SourceId) -> Result<Option<u64>, Self::Error>;
 
     /// Returns whether `offset` is a valid UTF-8 character boundary in the
@@ -274,6 +278,10 @@ pub trait SourceRangeProvider {
     /// provider.
     ///
     /// A provider that does not retain UTF-8 source text may return `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the requested data.
     fn is_utf8_boundary(
         &self,
         source: super::super::source::SourceId,
@@ -315,7 +323,7 @@ impl<'a> SingleSource<'a> {
     }
 }
 
-impl<'a> SourceRangeProvider for SingleSource<'a> {
+impl SourceRangeProvider for SingleSource<'_> {
     type Error = core::convert::Infallible;
 
     fn byte_len(&self, source: super::super::source::SourceId) -> Result<Option<u64>, Self::Error> {
@@ -335,9 +343,8 @@ impl<'a> SourceRangeProvider for SingleSource<'a> {
             return Ok(None);
         }
 
-        let offset = match usize::try_from(offset) {
-            Ok(value) => value,
-            Err(_) => return Ok(Some(false)),
+        let Ok(offset) = usize::try_from(offset) else {
+            return Ok(Some(false));
         };
 
         Ok(Some(self.source.is_char_boundary(offset)))
@@ -763,6 +770,10 @@ where
 /// This function is useful to structural validation code that already walks
 /// the AST and wants source-range validation to contribute to one aggregate
 /// validation report.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] in these cases: the source range itself is reversed; the source provider could not answer a requested query; the range extends beyond the known source length.
 pub fn validate_span_with_report<P>(
     span: &Span,
     provider: Option<&P>,
@@ -871,6 +882,10 @@ where
 /// The function is independent from AST node kinds and therefore works for
 /// classical, quantum, hybrid, HDL, accelerator, AI, distributed, and future
 /// source constructs.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] when a structural invariant does not hold.
 pub fn validate_parent_child(
     parent: &Span,
     child: &Span,
@@ -884,6 +899,10 @@ pub fn validate_parent_child(
 }
 
 /// Validates a parent/child relationship while accumulating statistics.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] in these cases: a parent and child do not have the required source identity; a child span is not contained by its parent; a child span is equal to its parent when strict containment was requested.
 pub fn validate_parent_child_with_report(
     parent: &Span,
     child: &Span,
@@ -948,6 +967,10 @@ pub fn validate_parent_child_with_report(
 ///
 /// No intermediate collection is created, so memory usage remains independent
 /// of the number of spans supplied, apart from the caller's iterator itself.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] when a structural invariant does not hold.
 pub fn validate_spans<'a, I, P>(
     spans: I,
     provider: Option<&P>,
@@ -971,6 +994,10 @@ where
 ///
 /// This function is deliberately generic over the iterator and does not create
 /// a graph or AST abstraction of its own.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] when a structural invariant does not hold.
 pub fn validate_relationships<'a, I>(
     relationships: I,
     policy: SourceRangePolicy,
@@ -994,6 +1021,10 @@ where
 /// Validates a span directly against one source string.
 ///
 /// This is a convenience API around [`SingleSource`].
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] when a structural invariant does not hold.
 pub fn validate_span_in_source(
     span: &Span,
     source_id: super::super::source::SourceId,
@@ -1007,6 +1038,10 @@ pub fn validate_span_in_source(
 
 /// Validates multiple spans against one source string without allocating an
 /// intermediate collection.
+///
+/// # Errors
+///
+/// Returns a [`SourceRangeError`] when a structural invariant does not hold.
 pub fn validate_spans_in_source<'a, I>(
     spans: I,
     source_id: super::super::source::SourceId,

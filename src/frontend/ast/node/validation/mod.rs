@@ -773,6 +773,10 @@ pub use structural::{
 ///
 /// Semantic, quantum, hardware, routing, scheduling, QEC, calibration, and
 /// backend validation remain outside this function.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate<P>(
     provider: &P,
@@ -795,6 +799,10 @@ where
 ///
 /// Operational limits are caller-selected safety budgets and do not become
 /// Zamani language limits.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_with_config<P>(
     provider: &P,
@@ -817,6 +825,10 @@ where
 /// This is explicit rather than being the default because validation is also
 /// useful for AST fragments, generated subtrees, parser recovery trees and
 /// transformation intermediate states.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_program_ast<P>(
     provider: &P,
@@ -844,6 +856,10 @@ where
 /// - source transformations;
 /// - tests;
 /// - incremental compilation.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_fragment<P>(
     provider: &P,

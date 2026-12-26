@@ -588,7 +588,6 @@ pub mod source;
 
 pub mod annotations;
 pub mod builders;
-#[cfg(feature = "full")]
 pub mod capabilities;
 pub mod declarations;
 pub mod domains;
@@ -610,7 +609,6 @@ pub mod types;
 // backend-specific compiler layers.
 
 pub mod traversal;
-#[cfg(feature = "full")]
 pub mod validation;
 pub mod visitors;
 

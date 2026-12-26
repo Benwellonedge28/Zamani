@@ -99,7 +99,29 @@
 //!
 //! ```text
 //! benchmark experiment\n
-//!        │\n//!        ▼\n//! execution layer\n//!        │\n//!        ▼\n//! raw tomography observations\n//!        │\n//!        ▼\n//! protocols::tomography\n//!        │\n//!        ├── state reconstruction\n//!        │\n//!        └── process reconstruction\n//!                 │\n//!                 ▼\n//!        validated density matrix\n//!                 │\n//!                 ▼\n//!        protocols::process_fidelity\n//!                 │\n//!                 ▼\n//!        canonical BenchmarkResult\n//! ```
+//!        │
+//!        ▼
+//! execution layer
+//!        │
+//!        ▼
+//! raw tomography observations
+//!        │
+//!        ▼
+//! protocols::tomography
+//!        │
+//!        ├── state reconstruction
+//!        │
+//!        └── process reconstruction
+//!                 │
+//!                 ▼
+//!        validated density matrix
+//!                 │
+//!                 ▼
+//!        protocols::process_fidelity
+//!                 │
+//!                 ▼
+//!        canonical BenchmarkResult
+//! ```
 //!
 //! # Integration contract
 //!

@@ -215,7 +215,24 @@
 //! # Integration
 //!
 //! ```text
-//! quantum::ir::qubit\n//!         │\n//!         ▼\n//! ChannelSubsystem\n//!         │\n//!         ▼\n//! ChannelSupport\n//!         │\n//!         ▼\n//! DepolarizingChannel\n//!         │\n//!   ┌─────┼──────────────┐\n//!   ▼     ▼              ▼\n//! simulator  routing     scheduling\n//!   │                       │\n//!   ▼                       ▼\n//! QEC / benchmarking     hardware\n//! ```
+//! quantum::ir::qubit
+//!         │
+//!         ▼
+//! ChannelSubsystem
+//!         │
+//!         ▼
+//! ChannelSupport
+//!         │
+//!         ▼
+//! DepolarizingChannel
+//!         │
+//!   ┌─────┼──────────────┐
+//!   ▼     ▼              ▼
+//! simulator  routing     scheduling
+//!   │                       │
+//!   ▼                       ▼
+//! QEC / benchmarking     hardware
+//! ```
 //!
 //! The implementation is independent of all downstream consumers.
 //!

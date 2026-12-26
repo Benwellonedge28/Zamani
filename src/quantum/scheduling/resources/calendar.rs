@@ -234,7 +234,30 @@
 //! # Integration contract
 //!
 //! ```text
-//! quantum::ir::core::identity\n//!             │\n//!             ├── ResourceId\n//!             └── OperationId\n//!                     │\n//!                     ▼\n//!          scheduling::types\n//!          TimePoint/Duration/\n//!          TimeInterval\n//!                     │\n//!                     ▼\n//!       resources::calendar\n//!                     │\n//!       ┌─────────────┼──────────────┐\n//!       ▼             ▼              ▼\n//! reservation    availability    planners\n//!       │             │              │\n//!       └─────────────┼──────────────┘\n//!                     ▼\n//!                 verification\n//!                     │\n//!                     ▼\n//!                  result\n//! ```
+//! quantum::ir::core::identity
+//!             │
+//!             ├── ResourceId
+//!             └── OperationId
+//!                     │
+//!                     ▼
+//!          scheduling::types
+//!          TimePoint/Duration/
+//!          TimeInterval
+//!                     │
+//!                     ▼
+//!       resources::calendar
+//!                     │
+//!       ┌─────────────┼──────────────┐
+//!       ▼             ▼              ▼
+//! reservation    availability    planners
+//!       │             │              │
+//!       └─────────────┼──────────────┘
+//!                     ▼
+//!                 verification
+//!                     │
+//!                     ▼
+//!                  result
+//! ```
 //!
 //! `reservation.rs` should use this calendar for temporal placement.
 //!

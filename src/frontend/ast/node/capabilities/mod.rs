@@ -592,6 +592,10 @@ pub struct CapabilityIdAst {
 impl CapabilityIdAst {
     /// Creates a capability identifier from separate namespace and name
     /// components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAstError`] in these cases: namespace is empty; capability name is empty.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -626,6 +630,10 @@ impl CapabilityIdAst {
     /// namespace = zamani.quantum
     /// name      = mid_circuit_measurement
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAstError`] in these cases: a qualified capability name does not contain a separator.
     pub fn parse(qualified: impl Into<String>) -> Result<Self, CapabilityAstError> {
         let qualified = qualified.into();
 
@@ -681,6 +689,30 @@ pub struct CapabilityVersionAst {
 }
 
 impl CapabilityVersionAst {
+    /// Compares two versions by major, then minor, then patch.
+    ///
+    /// This is the same order as `Ord`, usable in `const` contexts.
+    #[must_use]
+    pub const fn compare(self, other: Self) -> core::cmp::Ordering {
+        const fn part(left: u64, right: u64) -> core::cmp::Ordering {
+            if left < right {
+                core::cmp::Ordering::Less
+            } else if left > right {
+                core::cmp::Ordering::Greater
+            } else {
+                core::cmp::Ordering::Equal
+            }
+        }
+
+        match part(self.major, other.major) {
+            core::cmp::Ordering::Equal => match part(self.minor, other.minor) {
+                core::cmp::Ordering::Equal => part(self.patch, other.patch),
+                ordering => ordering,
+            },
+            ordering => ordering,
+        }
+    }
+
     /// Creates a semantic capability version.
     #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
@@ -747,11 +779,15 @@ pub enum CapabilityVersionConstraintAst {
 
 impl CapabilityVersionConstraintAst {
     /// Creates an inclusive version range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAstError`] in these cases: a version range has its lower bound greater than its upper bound.
     pub const fn between(
         minimum: CapabilityVersionAst,
         maximum: CapabilityVersionAst,
     ) -> Result<Self, CapabilityAstError> {
-        if minimum > maximum {
+        if minimum.compare(maximum).is_gt() {
             return Err(CapabilityAstError::InvalidVersionRange);
         }
 
@@ -763,10 +799,12 @@ impl CapabilityVersionConstraintAst {
     pub const fn matches(self, version: CapabilityVersionAst) -> bool {
         match self {
             Self::Any => true,
-            Self::Exact(required) => version == required,
-            Self::AtLeast(required) => version >= required,
-            Self::AtMost(required) => version <= required,
-            Self::Between { minimum, maximum } => version >= minimum && version <= maximum,
+            Self::Exact(required) => version.compare(required).is_eq(),
+            Self::AtLeast(required) => version.compare(required).is_ge(),
+            Self::AtMost(required) => version.compare(required).is_le(),
+            Self::Between { minimum, maximum } => {
+                version.compare(minimum).is_ge() && version.compare(maximum).is_le()
+            }
         }
     }
 }
@@ -805,6 +843,10 @@ pub struct CapabilityPropertyAst {
 
 impl CapabilityPropertyAst {
     /// Creates a capability property.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAstError`] in these cases: a capability property has an empty name.
     pub fn new(
         name: impl Into<String>,
         value: CapabilityPropertyValueAst,
@@ -826,7 +868,7 @@ impl CapabilityPropertyAst {
 
     /// Returns the property value.
     #[must_use]
-    pub fn value(&self) -> &CapabilityPropertyValueAst {
+    pub const fn value(&self) -> &CapabilityPropertyValueAst {
         &self.value
     }
 }
@@ -850,7 +892,7 @@ pub struct CapabilityRequirementAst {
 impl CapabilityRequirementAst {
     /// Creates a capability requirement with no additional properties.
     #[must_use]
-    pub fn new(capability: CapabilityIdAst) -> Self {
+    pub const fn new(capability: CapabilityIdAst) -> Self {
         Self {
             capability,
             version: CapabilityVersionConstraintAst::Any,
@@ -860,7 +902,7 @@ impl CapabilityRequirementAst {
 
     /// Creates a requirement with a version constraint.
     #[must_use]
-    pub fn with_version(
+    pub const fn with_version(
         capability: CapabilityIdAst,
         version: CapabilityVersionConstraintAst,
     ) -> Self {
@@ -878,7 +920,7 @@ impl CapabilityRequirementAst {
 
     /// Returns the capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityIdAst {
+    pub const fn capability(&self) -> &CapabilityIdAst {
         &self.capability
     }
 
@@ -914,7 +956,7 @@ pub struct CapabilityDeclarationAst {
 impl CapabilityDeclarationAst {
     /// Creates a capability declaration.
     #[must_use]
-    pub fn new(capability: CapabilityIdAst) -> Self {
+    pub const fn new(capability: CapabilityIdAst) -> Self {
         Self {
             capability,
             version: None,
@@ -936,7 +978,7 @@ impl CapabilityDeclarationAst {
 
     /// Returns the capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityIdAst {
+    pub const fn capability(&self) -> &CapabilityIdAst {
         &self.capability
     }
 
@@ -982,13 +1024,13 @@ impl CapabilityRequirementsAst {
 
     /// Returns the number of requirements currently stored.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns whether no requirements are present.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
@@ -1044,13 +1086,13 @@ impl CapabilityDeclarationsAst {
 
     /// Returns the number of declarations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.declarations.len()
     }
 
     /// Returns whether there are no declarations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.declarations.is_empty()
     }
 

@@ -343,7 +343,7 @@
 
 use core::fmt;
 
-use super::super::node::Node;
+use super::super::node::{validate_node, Node, NodeValidationError};
 use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
 use super::super::source::Span;
@@ -538,8 +538,8 @@ impl StructuralValidationStatistics {
     #[must_use]
     pub const fn from_walk(statistics: WalkStatistics) -> Self {
         Self {
-            nodes_validated: statistics.visited_nodes,
-            edges_validated: statistics.visited_edges,
+            nodes_validated: statistics.nodes_visited,
+            edges_validated: statistics.edges_visited,
             maximum_depth: statistics.maximum_depth,
         }
     }
@@ -585,6 +585,15 @@ pub enum StructuralValidationError<PE> {
 
         /// Identity returned by storage.
         returned: NodeId,
+    },
+
+    /// A node's kind, span or metadata failed the node's own validation.
+    MalformedNode {
+        /// Node identity.
+        id: NodeId,
+
+        /// What was wrong with the node.
+        reason: NodeValidationError,
     },
 
     /// A child span violates the configured strict source-tree policy.
@@ -667,6 +676,10 @@ impl<PE: fmt::Display> fmt::Display for StructuralValidationError<PE> {
                 write!(formatter, "AST node {id:?} directly references itself")
             }
 
+            Self::MalformedNode { id, reason } => {
+                write!(formatter, "AST node {id:?} is malformed: {reason}")
+            }
+
             Self::Provider(error) => {
                 write!(
                     formatter,
@@ -721,6 +734,15 @@ pub enum StructuralValidationVisitorError {
         /// Node identity.
         id: NodeId,
     },
+
+    /// A node's kind, span or metadata failed the node's own validation.
+    MalformedNode {
+        /// Node identity.
+        id: NodeId,
+
+        /// What was wrong with the node.
+        reason: NodeValidationError,
+    },
 }
 
 impl fmt::Display for StructuralValidationVisitorError {
@@ -744,6 +766,10 @@ impl fmt::Display for StructuralValidationVisitorError {
 
             Self::SelfReference { id } => {
                 write!(formatter, "AST node {id:?} directly references itself")
+            }
+
+            Self::MalformedNode { id, reason } => {
+                write!(formatter, "AST node {id:?} is malformed: {reason}")
             }
         }
     }
@@ -769,7 +795,7 @@ struct StructuralValidationVisitor {
 impl StructuralValidationVisitor {
     /// Creates a validation visitor.
     #[must_use]
-    fn new(span_policy: SpanValidationPolicy) -> Self {
+    const fn new(span_policy: SpanValidationPolicy) -> Self {
         Self {
             span_policy,
             active: Vec::new(),
@@ -777,13 +803,13 @@ impl StructuralValidationVisitor {
     }
 
     /// Validates one node's local invariants.
-    fn validate_node(&self, node: &Node) -> Result<(), StructuralValidationVisitorError> {
-        // `NodeId` is opaque and guaranteed non-zero by its foundational type.
-        // The explicit check remains useful as a defense against future
-        // representation changes.
-        if node.id().get() == 0 {
-            return Err(StructuralValidationVisitorError::InvalidNodeId { id: node.id() });
-        }
+    fn validate_node(node: &Node) -> Result<(), StructuralValidationVisitorError> {
+        // `NodeId` is non-zero by construction, so the identity needs no
+        // check. The node's own kind, span and metadata checks do.
+        validate_node(node).map_err(|reason| StructuralValidationVisitorError::MalformedNode {
+            id: node.id(),
+            reason,
+        })?;
 
         // `Span::new` guarantees start <= end. We intentionally do not
         // duplicate private span representation checks here.
@@ -837,7 +863,7 @@ impl AstVisitor for StructuralValidationVisitor {
     type Error = StructuralValidationVisitorError;
 
     fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
-        self.validate_node(node)?;
+        Self::validate_node(node)?;
 
         if let Some((parent_id, parent_span)) = self.parent() {
             self.validate_child_relationship(parent_id, parent_span, node)?;
@@ -917,6 +943,10 @@ impl StructuralValidator {
     ///              ▼
     /// structural AST validity
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
     pub fn validate<P>(
         &self,
         provider: &P,
@@ -936,6 +966,10 @@ impl StructuralValidator {
     /// The validator delegates graph traversal to the canonical iterative
     /// walker, ensuring that structural validation and all other traversal
     /// consumers share exactly one cycle/revisit/limit implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralValidationError`] in these cases: the root node was required but could not be resolved; a provider returned a node with an invalid identity; the root node exists but is not a native program node when program-root validation was explicitly requested; the canonical walker detected a structural traversal failure; a provider/storage failure occurred; a child span violates the configured strict source-tree policy; a direct child reference points back to its parent.
     pub fn validate_with_config<P>(
         &self,
         provider: &P,
@@ -1008,6 +1042,10 @@ impl StructuralValidator {
                 StructuralValidationVisitorError::SelfReference { id } => {
                     Err(StructuralValidationError::SelfReference { id })
                 }
+
+                StructuralValidationVisitorError::MalformedNode { id, reason } => {
+                    Err(StructuralValidationError::MalformedNode { id, reason })
+                }
             },
 
             Err(error) => Err(StructuralValidationError::Walk(error)),
@@ -1019,6 +1057,10 @@ impl StructuralValidator {
     ///
     /// This is equivalent to default validation with
     /// `require_program_root = true`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
     pub fn validate_program<P>(
         &self,
         provider: &P,
@@ -1039,6 +1081,10 @@ impl StructuralValidator {
     ///
     /// This method exists primarily to make fragment validation explicit in
     /// parser recovery, generated-node, macro, and transformation pipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
     pub fn validate_fragment<P>(
         &self,
         provider: &P,
@@ -1060,6 +1106,10 @@ impl StructuralValidator {
 ///
 /// This is the preferred convenience function for compiler code that does not
 /// need custom operational limits or strict source-span relationships.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 pub fn validate<P>(
     provider: &P,
     root: NodeId,
@@ -1072,6 +1122,10 @@ where
 }
 
 /// Validates an AST root using an explicit structural policy.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 pub fn validate_with_config<P>(
     provider: &P,
     root: NodeId,
@@ -1086,6 +1140,10 @@ where
 
 /// Validates that a root is a complete native Zamani `Program` and that its
 /// reachable structure satisfies the default structural invariants.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 pub fn validate_program<P>(
     provider: &P,
     root: NodeId,
@@ -1095,6 +1153,23 @@ where
     P::Error: fmt::Display,
 {
     StructuralValidator::new().validate_program(provider, root)
+}
+
+/// Validates an AST fragment, which need not be rooted at a `Program`,
+/// against the default structural invariants.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
+pub fn validate_fragment<P>(
+    provider: &P,
+    root: NodeId,
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
+where
+    P: AstWalkProvider,
+    P::Error: fmt::Display,
+{
+    StructuralValidator::new().validate_fragment(provider, root)
 }
 
 // ============================================================================
@@ -1210,5 +1285,97 @@ mod tests {
                 }
             ) if returned == id
         ));
+    }
+
+    // -------------------------------------------------------------------------
+    // End-to-end validation over a small provider
+    // -------------------------------------------------------------------------
+
+    #[derive(Default)]
+    struct MapProvider {
+        nodes: std::collections::HashMap<NodeId, Node>,
+        children: std::collections::HashMap<NodeId, Vec<NodeId>>,
+    }
+
+    fn nid(raw: u64) -> NodeId {
+        NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
+    impl MapProvider {
+        fn insert(&mut self, node: Node, children: &[u64]) {
+            self.children
+                .insert(node.id(), children.iter().copied().map(nid).collect());
+            self.nodes.insert(node.id(), node);
+        }
+
+        fn plain(raw: u64) -> Node {
+            let template = Node::default();
+            Node::without_metadata(nid(raw), template.kind_owned(), template.span_owned())
+        }
+    }
+
+    impl crate::frontend::ast::node::traversal::children::AstChildrenProvider for MapProvider {
+        type Error = core::convert::Infallible;
+
+        type Children<'a>
+            = std::iter::Copied<std::slice::Iter<'a, NodeId>>
+        where
+            Self: 'a;
+
+        fn children(&self, node_id: NodeId) -> Result<Self::Children<'_>, Self::Error> {
+            Ok(self
+                .children
+                .get(&node_id)
+                .map_or_else(|| [].iter(), |children| children.iter())
+                .copied())
+        }
+    }
+
+    impl AstWalkProvider for MapProvider {
+        fn node(&self, id: NodeId) -> Option<&Node> {
+            self.nodes.get(&id)
+        }
+    }
+
+    #[test]
+    fn a_well_formed_tree_validates_with_statistics() {
+        let mut provider = MapProvider::default();
+        provider.insert(MapProvider::plain(1), &[2, 3]);
+        provider.insert(MapProvider::plain(2), &[4]);
+        provider.insert(MapProvider::plain(3), &[]);
+        provider.insert(MapProvider::plain(4), &[]);
+
+        let statistics = validate(&provider, nid(1)).expect("well-formed tree");
+
+        assert_eq!(statistics.nodes_validated, 4);
+        assert_eq!(statistics.edges_validated, 3);
+        assert_eq!(statistics.maximum_depth, 2);
+    }
+
+    #[test]
+    fn a_node_listing_itself_as_a_child_is_rejected() {
+        let mut provider = MapProvider::default();
+        provider.insert(MapProvider::plain(1), &[1]);
+
+        assert!(validate(&provider, nid(1)).is_err());
+    }
+
+    #[test]
+    fn a_node_with_malformed_metadata_is_reported_as_malformed() {
+        let mut node_json = serde_json::to_value(MapProvider::plain(2)).expect("serializes");
+        node_json["metadata"]["schema_version"] = serde_json::json!(999);
+        let broken: Node = serde_json::from_value(node_json).expect("deserializes");
+
+        let mut provider = MapProvider::default();
+        provider.insert(MapProvider::plain(1), &[2]);
+        provider.insert(broken, &[]);
+
+        let error = validate(&provider, nid(1)).expect_err("malformed metadata");
+
+        assert!(matches!(
+            error,
+            StructuralValidationError::MalformedNode { id, .. } if id == nid(2)
+        ));
+        assert!(error.to_string().contains("malformed"));
     }
 }
