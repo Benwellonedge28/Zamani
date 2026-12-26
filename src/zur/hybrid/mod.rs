@@ -231,12 +231,12 @@
 
 /// Existing ZUR hybrid coordinator implementation.
 ///
-/// The implementation remains in `src/zur/hybrid.rs` so this composition
-/// root does not duplicate or fork its execution contracts.
+/// The implementation, formerly `src/zur/hybrid.rs`, lives in
+/// `coordinator.rs` so this composition root does not duplicate or fork its
+/// execution contracts.
 ///
 /// This module is private because callers should use the stable public
 /// exports below.
-#[path = "../hybrid.rs"]
 mod coordinator;
 
 // ============================================================================

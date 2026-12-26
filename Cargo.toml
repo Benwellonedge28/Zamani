@@ -11,10 +11,12 @@ keywords = ["compiler", "programming-language", "agi", "zamani", "zutc"]
 homepage = "https://github.com/Benwellonedge28/Zamani"
 license = "Apache-2.0 OR MIT"
 readme = "README.md"
+autobins = false
 
 [[bin]]
 name = "zamani"
 path = "src/main.rs"
+required-features = ["full"]
 
 [[bin]]
 name = "zamani-lsp"
@@ -25,6 +27,36 @@ required-features = ["lsp"]
 name = "zamani-pkg"
 path = "src/bin/zamani_pkg_main.rs"
 required-features = ["buildsystem"]
+
+[[bin]]
+name = "compile_omni"
+path = "src/bin/compile_omni.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_compiler_ir_test"
+path = "src/bin/run_compiler_ir_test.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_compiler_test"
+path = "src/bin/run_compiler_test.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_full_integration_tests"
+path = "src/bin/run_full_integration_tests.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_ir_exporter_test"
+path = "src/bin/run_ir_exporter_test.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "test_parser"
+path = "src/bin/test_parser.rs"
+required-features = ["full"]
 
 [lib]
 name = "zamani_compiler"
@@ -42,6 +74,8 @@ default = []
 # aspirational `full` surface.
 lsp = []
 buildsystem = []
+# Subsystems that do not compile yet; see src/lib.rs. Default builds leave
+# them out so the rest of the crate can be built and tested.
 full = []
 omniversal = []
 
@@ -81,3 +115,4 @@ debug = true
 [[bench]]
 name = "compiler_bench"
 harness = false
+required-features = ["full"]

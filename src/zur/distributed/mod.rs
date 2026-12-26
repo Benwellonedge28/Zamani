@@ -447,27 +447,12 @@ pub const DISTRIBUTED_ZUR_COMPONENT: &str =
 // EXISTING IMPLEMENTATION COMPATIBILITY
 // ============================================================================
 
-// IMPORTANT:
-//
-// src/zur/distributed.rs already exists and contains the original
-// distributed provider/domain integration implementation.
-//
-// The parent src/zur/mod.rs MUST explicitly select this directory's
-// mod.rs using:
-//
-// #[path = "distributed/mod.rs"]
-// pub mod distributed;
-//
-// The path attribute prevents the ordinary distributed.rs versus
-// distributed/mod.rs module-resolution conflict.
-//
-// This private module preserves the existing implementation without
-// creating another copy.
-//
-// The old file MUST NOT be deleted until its implementation has been
-// deliberately migrated and its compatibility requirements tested.
+// `integration.rs` holds the original distributed provider/domain
+// integration implementation, formerly `src/zur/distributed.rs`. It lives in
+// this directory because Rust cannot load both `distributed.rs` and
+// `distributed/mod.rs`; that conflict is how the original file came to be
+// deleted. This private module preserves it without creating another copy.
 
-#[path = "../distributed.rs"]
 mod integration;
 
 // ============================================================================

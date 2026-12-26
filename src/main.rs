@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -56,27 +55,20 @@ fn parse_arguments(raw: &[String]) -> Result<Arguments, String> {
                     .ok_or_else(|| "--output requires a path".to_string())?;
 
                 if value.starts_with('-') {
-                    return Err(
-                        "--output requires a path that is not an option".into()
-                    );
+                    return Err("--output requires a path that is not an option".into());
                 }
 
                 output = Some(PathBuf::from(value));
             }
             "-h" | "--help" | "-V" | "--version" => {
-                return Err(format!(
-                    "{} must be used on its own",
-                    raw[index]
-                ));
+                return Err(format!("{} must be used on its own", raw[index]));
             }
             option if option.starts_with('-') => {
                 return Err(format!("unknown option: {option}"));
             }
             value => {
                 if source.is_some() {
-                    return Err(format!(
-                        "unexpected extra argument: {value}"
-                    ));
+                    return Err(format!("unexpected extra argument: {value}"));
                 }
 
                 source = Some(PathBuf::from(value));
@@ -86,8 +78,7 @@ fn parse_arguments(raw: &[String]) -> Result<Arguments, String> {
         index += 1;
     }
 
-    let source = source
-        .ok_or_else(|| "no source file was provided".to_string())?;
+    let source = source.ok_or_else(|| "no source file was provided".to_string())?;
 
     Ok(Arguments { source, output })
 }
@@ -109,10 +100,7 @@ fn compile(arguments: Arguments) -> Result<(), String> {
     let api = CompilerApi::new();
     let configuration = api.production_config();
 
-    let request = CompilationRequest::from_file(
-        arguments.source.clone(),
-        configuration,
-    );
+    let request = CompilationRequest::from_file(arguments.source.clone(), configuration);
 
     println!("Compiling {}", arguments.source.display());
 
@@ -180,8 +168,7 @@ mod tests {
 
     #[test]
     fn parses_source_file() {
-        let arguments =
-            parse_arguments(&["program.zm".into()]).unwrap();
+        let arguments = parse_arguments(&["program.zm".into()]).unwrap();
 
         assert_eq!(arguments.source, PathBuf::from("program.zm"));
         assert_eq!(arguments.output, None);
@@ -189,18 +176,12 @@ mod tests {
 
     #[test]
     fn parses_explicit_output_path() {
-        let arguments = parse_arguments(&[
-            "program.zm".into(),
-            "--output".into(),
-            "program.bin".into(),
-        ])
-        .unwrap();
+        let arguments =
+            parse_arguments(&["program.zm".into(), "--output".into(), "program.bin".into()])
+                .unwrap();
 
         assert_eq!(arguments.source, PathBuf::from("program.zm"));
-        assert_eq!(
-            arguments.output,
-            Some(PathBuf::from("program.bin"))
-        );
+        assert_eq!(arguments.output, Some(PathBuf::from("program.bin")));
     }
 
     #[test]
@@ -210,24 +191,12 @@ mod tests {
 
     #[test]
     fn rejects_missing_output_value() {
-        assert!(
-            parse_arguments(&[
-                "program.zm".into(),
-                "--output".into(),
-            ])
-            .is_err()
-        );
+        assert!(parse_arguments(&["program.zm".into(), "--output".into(),]).is_err());
     }
 
     #[test]
     fn rejects_unknown_options() {
-        assert!(
-            parse_arguments(&[
-                "program.zm".into(),
-                "--target".into(),
-            ])
-            .is_err()
-        );
+        assert!(parse_arguments(&["program.zm".into(), "--target".into(),]).is_err());
     }
 
     #[test]

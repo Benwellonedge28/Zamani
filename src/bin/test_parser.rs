@@ -13,8 +13,8 @@ extern crate zamani_compiler;
 use antlr_rust::common_token_stream::CommonTokenStream;
 use antlr_rust::token_factory::CommonTokenFactory;
 use antlr_rust::InputStream;
-use std::fs;
 use std::env;
+use std::fs;
 
 // These modules will be available after generating the parser
 // mod zamanilexer;
@@ -59,8 +59,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Parse Tree: {:?}", root);
     */
 
-    println!("Parser initialization code is ready. Please generate the Rust target files using ANTLR4.");
-    println!("Sample input detected (first 50 chars): {}...", &input[..50.min(input.len())]);
+    println!(
+        "Parser initialization code is ready. Please generate the Rust target files using ANTLR4."
+    );
+    println!(
+        "Sample input detected (first 50 chars): {}...",
+        &input[..50.min(input.len())]
+    );
 
     Ok(())
 }

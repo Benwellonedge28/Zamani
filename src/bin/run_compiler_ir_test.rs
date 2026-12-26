@@ -1,4 +1,8 @@
-use zamani_compiler::{compiler_types::{CompilerConfig, CompilationTarget}, backend::CodeGenerator, ir_gen::{IrModule, IrFunction, IrType, IrInstruction, IrValue}};
+use zamani_compiler::{
+    backend::CodeGenerator,
+    compiler_types::{CompilationTarget, CompilerConfig},
+    ir_gen::{IrFunction, IrInstruction, IrModule, IrType, IrValue},
+};
 
 fn main() {
     let mut config = CompilerConfig::default();
